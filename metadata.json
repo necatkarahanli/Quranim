@@ -1,0 +1,6 @@
+{
+  "name": "Hafız Nûr",
+  "description": "Quran memorization studio across all 30 Juz and 604 Mushaf pages with verse-by-verse and word-by-word recitation check, color-coded mistake tracking, spoken Arabic voice corrections, and full Uyghur, Arabic, Turkish, and English support.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

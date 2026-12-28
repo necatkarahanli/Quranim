@@ -1,0 +1,145 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Manrope", "Noto Naskh Arabic", system-ui, -apple-system, sans-serif;
+  --font-display: "Lora", "Noto Naskh Arabic", Georgia, serif;
+  --font-arabic-ui: "Noto Naskh Arabic", "Scheherazade New", "Manrope", system-ui, sans-serif;
+  --font-quran: "Scheherazade New", "Amiri Quran", "Amiri", "Noto Naskh Arabic", serif;
+
+  --color-pine-950: #0c1412;
+  --color-pine-900: #13201c;
+  --color-pine-800: #1b2f29;
+  --color-pine-700: #0e4d3a;
+  --color-pine-600: #12614a;
+  --color-pine-500: #1e7f61;
+  --color-pine-400: #2ea880;
+  --color-brass-600: #7f642c;
+  --color-brass-500: #9a7b3b;
+  --color-brass-400: #bfa05a;
+  --color-paper-canvas: #f4f6f3;
+  --color-paper-sheet: #fbfcf9;
+  --color-paper-line: #dfe4de;
+}
+
+:root {
+  --active-quran-font: "Scheherazade New", "Amiri Quran", "Amiri", serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #f4f6f3;
+    color: #14211d;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html.dark {
+    background-color: #0c1412;
+    color: #ebf0ed;
+  }
+
+  html[dir="rtl"] {
+    font-family: var(--font-arabic-ui);
+    letter-spacing: 0;
+  }
+
+  h1, h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2 {
+    font-family: var(--font-arabic-ui);
+    letter-spacing: 0;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: inherit;
+    color: inherit;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-quran {
+  font-family: var(--active-quran-font), "Scheherazade New", "Amiri", serif;
+  letter-spacing: 0 !important;
+  word-spacing: 0.06em;
+  font-variant-ligatures: normal;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "mark" 1, "mkmk" 1;
+  text-rendering: optimizeLegibility;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle manuscript paper surface texture */
+.mushaf-sheet {
+  background-color: #fbfcf9;
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(154, 123, 59, 0.035), transparent 48%),
+    radial-gradient(circle at 80% 90%, rgba(14, 77, 58, 0.03), transparent 52%);
+}
+
+html.dark .mushaf-sheet {
+  background-color: #13201c;
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(191, 160, 90, 0.055), transparent 48%),
+    radial-gradient(circle at 80% 90%, rgba(46, 168, 128, 0.045), transparent 52%);
+}
+
+/* Delicate inner hairline ornament border for the Mushaf page */
+.mushaf-frame {
+  box-shadow:
+    inset 0 0 0 1px rgba(154, 123, 59, 0.28),
+    inset 0 0 0 5px transparent,
+    inset 0 0 0 6px rgba(154, 123, 59, 0.14);
+}
+
+html.dark .mushaf-frame {
+  box-shadow:
+    inset 0 0 0 1px rgba(191, 160, 90, 0.25),
+    inset 0 0 0 5px transparent,
+    inset 0 0 0 6px rgba(191, 160, 90, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Recording audio level bar animation */
+@keyframes mic-bar-pulse {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+/* Custom subtle scrollbars for deck panels */
+.quiet-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.quiet-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.quiet-scroll::-webkit-scrollbar-thumb {
+  background: rgba(20, 33, 29, 0.16);
+  border-radius: 999px;
+}
+html.dark .quiet-scroll::-webkit-scrollbar-thumb {
+  background: rgba(235, 240, 237, 0.18);
+}
