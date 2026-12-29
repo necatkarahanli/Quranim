@@ -1,0 +1,12 @@
+{
+  "appId": "com.kuranim.app",
+  "appName": "Kur'an'ım",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#141414"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
