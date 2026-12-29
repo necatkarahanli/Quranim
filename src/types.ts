@@ -160,13 +160,23 @@ export interface HifzPlanState {
   lastCompletedDate: string | null;
 }
 
+export type ThemePreference = 'auto' | 'light' | 'dark';
+
 export interface FeedbackSettings {
   tajweedColors: boolean;
+  highlightMistakeHistory: boolean;
+  highlightSimilarPhrases: boolean;
   hapticAlert: boolean;
   soundAlert: boolean;
+  startEndSound: boolean;
+  connectionErrorAlert: boolean;
+  examStrictMode: boolean;
   autoVoiceCorrect: boolean;
   recognitionEngine: RecognitionEngine;
   dailyGoalPages: number;
+  reminderEnabled: boolean;
+  reminderTime: string;
+  tafsirEnabled: boolean;
   reciterId: ReciterId;
   playbackRate: number;
   ayahRepeatCount: number;
@@ -179,6 +189,7 @@ export interface FeedbackSettings {
 export interface UserState {
   language: Language;
   theme: 'light' | 'dark';
+  themePreference?: ThemePreference;
   lastPage: number;
   bookmarks: number[];
   pageProgress: Record<number, PageProgress>;

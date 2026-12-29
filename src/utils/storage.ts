@@ -7,6 +7,7 @@ import type {
   RecitationResult,
   ReciterId,
   StoredMistakeRecord,
+  ThemePreference,
   UserState,
 } from '../types';
 import { isValidReciterId } from '../data/reciters';
@@ -16,11 +17,19 @@ const LEGACY_KEY = 'hafiz_nur_state_v1';
 
 export const DEFAULT_SETTINGS: FeedbackSettings = {
   tajweedColors: true,
+  highlightMistakeHistory: false,
+  highlightSimilarPhrases: false,
   hapticAlert: true,
   soundAlert: true,
+  startEndSound: true,
+  connectionErrorAlert: true,
+  examStrictMode: false,
   autoVoiceCorrect: false,
   recognitionEngine: 'auto',
   dailyGoalPages: 2,
+  reminderEnabled: false,
+  reminderTime: '06:30',
+  tafsirEnabled: false,
   reciterId: 'ar.alafasy',
   playbackRate: 1,
   ayahRepeatCount: 1,
@@ -40,6 +49,7 @@ export const DEFAULT_HIFZ_PLAN: HifzPlanState = {
 const DEFAULT_STATE: UserState = {
   language: 'tr',
   theme: 'light',
+  themePreference: 'auto',
   lastPage: 562, // Opens on Surah Al-Mulk (Page 562) matching authentic Medina Mushaf reference
   bookmarks: [1, 562, 604],
   pageProgress: {},
@@ -83,6 +93,10 @@ export function loadUserState(): UserState {
         ? parsed.language
         : DEFAULT_STATE.language;
     const validTheme = parsed.theme === 'dark' ? 'dark' : 'light';
+    const validThemePreference: ThemePreference =
+      parsed.themePreference === 'light' || parsed.themePreference === 'dark' || parsed.themePreference === 'auto'
+        ? parsed.themePreference
+        : 'auto';
     const validPage =
       typeof parsed.lastPage === 'number' && parsed.lastPage >= 1 && parsed.lastPage <= 604
         ? Math.floor(parsed.lastPage)
@@ -97,6 +111,14 @@ export function loadUserState(): UserState {
         typeof parsed.settings?.tajweedColors === 'boolean'
           ? parsed.settings.tajweedColors
           : DEFAULT_SETTINGS.tajweedColors,
+      highlightMistakeHistory:
+        typeof parsed.settings?.highlightMistakeHistory === 'boolean'
+          ? parsed.settings.highlightMistakeHistory
+          : DEFAULT_SETTINGS.highlightMistakeHistory,
+      highlightSimilarPhrases:
+        typeof parsed.settings?.highlightSimilarPhrases === 'boolean'
+          ? parsed.settings.highlightSimilarPhrases
+          : DEFAULT_SETTINGS.highlightSimilarPhrases,
       hapticAlert:
         typeof parsed.settings?.hapticAlert === 'boolean'
           ? parsed.settings.hapticAlert
@@ -105,6 +127,18 @@ export function loadUserState(): UserState {
         typeof parsed.settings?.soundAlert === 'boolean'
           ? parsed.settings.soundAlert
           : DEFAULT_SETTINGS.soundAlert,
+      startEndSound:
+        typeof parsed.settings?.startEndSound === 'boolean'
+          ? parsed.settings.startEndSound
+          : DEFAULT_SETTINGS.startEndSound,
+      connectionErrorAlert:
+        typeof parsed.settings?.connectionErrorAlert === 'boolean'
+          ? parsed.settings.connectionErrorAlert
+          : DEFAULT_SETTINGS.connectionErrorAlert,
+      examStrictMode:
+        typeof parsed.settings?.examStrictMode === 'boolean'
+          ? parsed.settings.examStrictMode
+          : DEFAULT_SETTINGS.examStrictMode,
       autoVoiceCorrect:
         typeof parsed.settings?.autoVoiceCorrect === 'boolean'
           ? parsed.settings.autoVoiceCorrect
@@ -117,6 +151,18 @@ export function loadUserState(): UserState {
         parsed.settings.dailyGoalPages <= 20
           ? Math.floor(parsed.settings.dailyGoalPages)
           : DEFAULT_SETTINGS.dailyGoalPages,
+      reminderEnabled:
+        typeof parsed.settings?.reminderEnabled === 'boolean'
+          ? parsed.settings.reminderEnabled
+          : DEFAULT_SETTINGS.reminderEnabled,
+      reminderTime:
+        typeof parsed.settings?.reminderTime === 'string' && /^\d{2}:\d{2}$/.test(parsed.settings.reminderTime)
+          ? parsed.settings.reminderTime
+          : DEFAULT_SETTINGS.reminderTime,
+      tafsirEnabled:
+        typeof parsed.settings?.tafsirEnabled === 'boolean'
+          ? parsed.settings.tafsirEnabled
+          : DEFAULT_SETTINGS.tafsirEnabled,
       reciterId: validReciter,
       playbackRate:
         parsed.settings?.playbackRate === 0.75 ||
@@ -179,6 +225,7 @@ export function loadUserState(): UserState {
     return {
       language: validLang,
       theme: validTheme,
+      themePreference: validThemePreference,
       lastPage: validPage,
       bookmarks: Array.isArray(parsed.bookmarks)
         ? parsed.bookmarks.filter((p) => typeof p === 'number' && p >= 1 && p <= 604)

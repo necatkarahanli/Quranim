@@ -3,23 +3,21 @@
 
 @theme {
   --font-sans: "Manrope", "Noto Naskh Arabic", system-ui, -apple-system, sans-serif;
-  --font-display: "Lora", "Noto Naskh Arabic", Georgia, serif;
+  --font-display: "Manrope", "Noto Naskh Arabic", system-ui, -apple-system, sans-serif;
   --font-arabic-ui: "Noto Naskh Arabic", "Scheherazade New", "Manrope", system-ui, sans-serif;
   --font-quran: "Scheherazade New", "Amiri Quran", "Amiri", "Noto Naskh Arabic", serif;
 
-  --color-pine-950: #0c1412;
-  --color-pine-900: #13201c;
-  --color-pine-800: #1b2f29;
-  --color-pine-700: #0e4d3a;
-  --color-pine-600: #12614a;
-  --color-pine-500: #1e7f61;
-  --color-pine-400: #2ea880;
-  --color-brass-600: #7f642c;
-  --color-brass-500: #9a7b3b;
-  --color-brass-400: #bfa05a;
-  --color-paper-canvas: #f4f6f3;
-  --color-paper-sheet: #fbfcf9;
-  --color-paper-line: #dfe4de;
+  /* Iconic Tarteel (com.mmmoussa.iqra) Charcoal + Pure White + Luminous Mint palette */
+  --color-tarteel-mint: #55e6a5;
+  --color-tarteel-mint-strong: #26c485;
+  --color-tarteel-mint-deep: #149964;
+  --color-tarteel-bg-light: #ffffff;
+  --color-tarteel-surface-light: #f5f6f7;
+  --color-tarteel-line-light: #e5e7eb;
+  --color-tarteel-bg-dark: #161616;
+  --color-tarteel-surface-dark: #1f1f1f;
+  --color-tarteel-elevated-dark: #2a2a2a;
+  --color-tarteel-line-dark: #2e2e2e;
 }
 
 :root {
@@ -29,16 +27,16 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #f4f6f3;
-    color: #14211d;
+    background-color: #ffffff;
+    color: #141414;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
   html.dark {
-    background-color: #0c1412;
-    color: #ebf0ed;
+    background-color: #161616;
+    color: #f3f3f3;
   }
 
   html[dir="rtl"] {
@@ -47,8 +45,8 @@
   }
 
   h1, h2 {
-    font-family: var(--font-display);
-    letter-spacing: -0.015em;
+    font-family: var(--font-sans);
+    letter-spacing: -0.02em;
   }
 
   html[dir="rtl"] h1,
@@ -67,7 +65,7 @@
 }
 
 .font-display {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
 }
 
 .font-quran {
@@ -83,34 +81,54 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle manuscript paper surface texture */
+/* Authentic Tarteel flat Medina Mushaf surface — pure white in light, true deep charcoal in dark */
 .mushaf-sheet {
-  background-color: #fbfcf9;
-  background-image:
-    radial-gradient(circle at 20% 10%, rgba(154, 123, 59, 0.035), transparent 48%),
-    radial-gradient(circle at 80% 90%, rgba(14, 77, 58, 0.03), transparent 52%);
+  background-color: #ffffff;
 }
 
 html.dark .mushaf-sheet {
-  background-color: #13201c;
-  background-image:
-    radial-gradient(circle at 20% 10%, rgba(191, 160, 90, 0.055), transparent 48%),
-    radial-gradient(circle at 80% 90%, rgba(46, 168, 128, 0.045), transparent 52%);
+  background-color: #1b1b1b;
 }
 
-/* Delicate inner hairline ornament border for the Mushaf page */
+/* Subtle Medina Mushaf vertical spine rule on the left edge (matches Tarteel Screenshots 1 & 8) */
 .mushaf-frame {
-  box-shadow:
-    inset 0 0 0 1px rgba(154, 123, 59, 0.28),
-    inset 0 0 0 5px transparent,
-    inset 0 0 0 6px rgba(154, 123, 59, 0.14);
+  box-shadow: inset 3px 0 0 0 rgba(0, 0, 0, 0.06), inset 5px 0 0 0 rgba(0, 0, 0, 0.03);
 }
 
 html.dark .mushaf-frame {
+  box-shadow: inset 3px 0 0 0 rgba(255, 255, 255, 0.08), inset 5px 0 0 0 rgba(255, 255, 255, 0.03);
+}
+
+/* Signature Tarteel glowing mint circular microphone button */
+.tarteel-mic-fab {
+  background: radial-gradient(circle at 35% 30%, #7ff2be 0%, #55e6a5 52%, #2ec986 100%);
   box-shadow:
-    inset 0 0 0 1px rgba(191, 160, 90, 0.25),
-    inset 0 0 0 5px transparent,
-    inset 0 0 0 6px rgba(191, 160, 90, 0.12);
+    0 8px 28px rgba(85, 230, 165, 0.5),
+    0 0 0 5px rgba(85, 230, 165, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+html.dark .tarteel-mic-fab {
+  box-shadow:
+    0 8px 32px rgba(85, 230, 165, 0.42),
+    0 0 0 6px rgba(85, 230, 165, 0.16),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.tarteel-mic-fab-recording {
+  background: radial-gradient(circle at 35% 30%, #ff7b7b 0%, #ef4444 58%, #dc2626 100%);
+  box-shadow:
+    0 8px 28px rgba(239, 68, 68, 0.52),
+    0 0 0 6px rgba(239, 68, 68, 0.22);
+}
+
+/* Floating Tarteel reader pill elevation */
+.tarteel-float {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+html.dark .tarteel-float {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -137,9 +155,9 @@ html.dark .mushaf-frame {
   background: transparent;
 }
 .quiet-scroll::-webkit-scrollbar-thumb {
-  background: rgba(20, 33, 29, 0.16);
+  background: rgba(0, 0, 0, 0.16);
   border-radius: 999px;
 }
 html.dark .quiet-scroll::-webkit-scrollbar-thumb {
-  background: rgba(235, 240, 237, 0.18);
+  background: rgba(255, 255, 255, 0.18);
 }

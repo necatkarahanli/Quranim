@@ -19,8 +19,8 @@ export default defineConfig(() => {
           short_name: "Kur'an'ım",
           description:
             "Çevrimdışı çalışan Medine Mushafı (1405) Kur'an ezber ve taklit stüdyosu: 30 cüz, 604 sayfa, tecvid renkleri, canlı okuma kontrolü ve dört dil desteği.",
-          theme_color: '#0e4d3a',
-          background_color: '#072f22',
+          theme_color: '#161616',
+          background_color: '#161616',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -47,10 +47,23 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
+          globIgnores: ['quran-madina/assets/db/v2/**'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
+            {
+              urlPattern: /\/quran-madina\/assets\/db\/v2\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'quran-madina-v2-cache',
+                expiration: {
+                  maxEntries: 80,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {statuses: [0, 200]},
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

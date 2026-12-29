@@ -71,6 +71,36 @@ export function playSuccessChime(enabled: boolean): void {
   }
 }
 
+export function playStartEndCue(enabled: boolean, kind: 'start' | 'end'): void {
+  if (!enabled) return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    const startFreq = kind === 'start' ? 440 : 587.33;
+    const endFreq = kind === 'start' ? 659.25 : 392;
+    osc.frequency.setValueAtTime(startFreq, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, ctx.currentTime + 0.11);
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.16);
+    osc.onended = () => {
+      ctx.close().catch(() => {});
+    };
+  } catch {
+    // Ignore audio context blocks
+  }
+}
+
 export function speakArabicOffline(
   text: string,
   options?: { rate?: number; onEnd?: () => void; onError?: () => void },

@@ -134,9 +134,9 @@ export function RecitationDeck({
 
   return (
     <aside className="space-y-4">
-      <div className="rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] p-5 space-y-4">
+      <div className="rounded-2xl border border-[#e5e7eb] dark:border-[#2a2a2a] bg-[#ffffff] dark:bg-[#1f1f1f] p-5 space-y-4">
         {/* Engine Status Strip */}
-        <div className="flex items-center justify-between text-xs text-[#556761] dark:text-[#98aca5]">
+        <div className="flex items-center justify-between text-xs text-[#6b7280] dark:text-[#a1a1aa]">
           <span className="inline-flex items-center gap-1.5 font-medium">
             {effectiveOfflineMode ? (
               <>
@@ -165,7 +165,7 @@ export function RecitationDeck({
         <div
           role="tablist"
           aria-label="Practice mode"
-          className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#e6ebe5] dark:bg-[#162621]"
+          className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#eceef0] dark:bg-[#262626]"
         >
           <button
             role="tab"
@@ -174,8 +174,8 @@ export function RecitationDeck({
             onClick={() => onChangePracticeMode('read')}
             className={`py-2 px-3 rounded-md text-sm font-medium transition-colors cursor-pointer ${
               practiceMode === 'read'
-                ? 'bg-white dark:bg-[#233a32] text-[#0e4d3a] dark:text-[#ebf0ed] shadow-xs'
-                : 'text-[#4e6059] dark:text-[#96aaa3]'
+                ? 'bg-white dark:bg-[#303030] text-[#26c485] dark:text-[#f2f2f2] shadow-xs'
+                : 'text-[#52525b] dark:text-[#a1a1aa]'
             }`}
           >
             {t.actions.read}
@@ -187,8 +187,8 @@ export function RecitationDeck({
             onClick={() => onChangePracticeMode('memorize')}
             className={`py-2 px-3 rounded-md text-sm font-medium transition-colors cursor-pointer ${
               practiceMode === 'memorize'
-                ? 'bg-[#0e4d3a] dark:bg-[#2ea880] text-white dark:text-[#081310] shadow-xs'
-                : 'text-[#4e6059] dark:text-[#96aaa3]'
+                ? 'bg-[#55e6a5] dark:bg-[#55e6a5] text-[#092117] dark:text-[#092117] shadow-xs'
+                : 'text-[#52525b] dark:text-[#a1a1aa]'
             }`}
           >
             {t.actions.memorize}
@@ -198,27 +198,27 @@ export function RecitationDeck({
         {/* Concealment Options (matches Screenshots 1, 5, 7, 10) */}
         {practiceMode === 'memorize' && (
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs text-[#556761] dark:text-[#98aca5]">
+            <div className="flex items-center justify-between text-xs text-[#6b7280] dark:text-[#a1a1aa]">
               <span className="font-medium">{t.hideModes.label}</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={onRevealAll}
-                  className="inline-flex items-center gap-1 hover:text-[#0e4d3a] dark:hover:text-[#4bc29a] cursor-pointer"
+                  className="inline-flex items-center gap-1 hover:text-[#128c5c] dark:hover:text-[#55e6a5] cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={onHideAll}
-                  className="inline-flex items-center gap-1 hover:text-[#0e4d3a] dark:hover:text-[#4bc29a] cursor-pointer"
+                  className="inline-flex items-center gap-1 hover:text-[#128c5c] dark:hover:text-[#55e6a5] cursor-pointer"
                 >
                   <EyeOff className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-5 gap-1 p-1 rounded-lg bg-[#edf1ec] dark:bg-[#0f1a16]">
+            <div className="grid grid-cols-5 gap-1 p-1 rounded-lg bg-[#f1f2f4] dark:bg-[#202020]">
               {(
                 [
                   { id: 'none', label: t.hideModes.none },
@@ -234,8 +234,8 @@ export function RecitationDeck({
                   onClick={() => onChangeHideMode(opt.id)}
                   className={`py-1.5 px-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer truncate ${
                     hideMode === opt.id
-                      ? 'bg-white dark:bg-[#223830] text-[#0e4d3a] dark:text-[#e9f2ee] shadow-xs'
-                      : 'text-[#556761] dark:text-[#8ea39b]'
+                      ? 'bg-white dark:bg-[#303030] text-[#26c485] dark:text-[#f2f2f2] shadow-xs'
+                      : 'text-[#6b7280] dark:text-[#9ca3af]'
                   }`}
                 >
                   {opt.label}
@@ -252,7 +252,7 @@ export function RecitationDeck({
               type="button"
               disabled={!pageData || isTranscribing}
               onClick={onStartRecording}
-              className="w-full h-12 rounded-xl bg-[#0e4d3a] dark:bg-[#2ea880] hover:bg-[#12614a] dark:hover:bg-[#3cc094] text-white dark:text-[#081310] font-semibold text-sm inline-flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50 cursor-pointer"
+              className="w-full h-12 rounded-xl bg-[#55e6a5] dark:bg-[#55e6a5] hover:bg-[#1eb076] dark:hover:bg-[#6df0b5] text-[#092117] dark:text-[#092117] font-semibold text-sm inline-flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isTranscribing ? (
                 <>
@@ -329,7 +329,7 @@ export function RecitationDeck({
                 type="button"
                 onClick={onHintNextWord}
                 title={t.actions.hintNextWord}
-                className="h-11 px-3 rounded-xl border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16] text-xs font-semibold text-[#1c2f29] dark:text-[#e1ebe6] hover:bg-[#edf1ec] dark:hover:bg-[#1b2f29] inline-flex items-center gap-1 cursor-pointer shrink-0"
+                className="h-11 px-3 rounded-xl border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#202020] text-xs font-semibold text-[#1f1f1f] dark:text-[#e5e5e5] hover:bg-[#f1f2f4] dark:hover:bg-[#2b2b2b] inline-flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <Lightbulb className="w-4 h-4 text-[#9a7b3b]" />
                 <span>{t.actions.hintNextWord}</span>
@@ -341,7 +341,7 @@ export function RecitationDeck({
               onClick={onClearResult}
               title={t.actions.reset}
               aria-label={t.actions.reset}
-              className="w-11 h-11 rounded-xl border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16] text-[#556761] dark:text-[#9cb1a9] hover:text-[#14211d] dark:hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+              className="w-11 h-11 rounded-xl border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#202020] text-[#6b7280] dark:text-[#a1a1aa] hover:text-[#141414] dark:hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -376,14 +376,14 @@ export function RecitationDeck({
 
         {/* Reference Audio Player (Alafasy — cached offline automatically!) */}
         {hasAudio && (
-          <div className="pt-3 border-t border-[#e5eae4] dark:border-[#1f332c] flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#52655e] dark:text-[#9cb1a9] truncate">
+          <div className="pt-3 border-t border-[#e5e7eb] dark:border-[#2a2a2a] flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#52525b] dark:text-[#a1a1aa] truncate">
               {t.labels.referenceAudio}
             </span>
             <button
               type="button"
               onClick={onTogglePageAudio}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#101c18] text-xs font-medium text-[#1c2f29] dark:text-[#e1ebe6] hover:bg-[#edf1ec] dark:hover:bg-[#1b2f29] cursor-pointer shrink-0 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#202020] text-xs font-medium text-[#1f1f1f] dark:text-[#e5e5e5] hover:bg-[#f1f2f4] dark:hover:bg-[#2b2b2b] cursor-pointer shrink-0 whitespace-nowrap"
             >
               {isPlayingPageAudio ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               <span>
@@ -397,20 +397,20 @@ export function RecitationDeck({
       </div>
 
       {/* Live Recognized Transcript Panel ("Okuduklarınız") */}
-      <div className="rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] p-5 space-y-2.5">
-        <h3 className="text-sm font-semibold text-[#14211d] dark:text-[#ebf0ed]">
+      <div className="rounded-2xl border border-[#e5e7eb] dark:border-[#2a2a2a] bg-[#ffffff] dark:bg-[#1f1f1f] p-5 space-y-2.5">
+        <h3 className="text-sm font-semibold text-[#141414] dark:text-[#f2f2f2]">
           {t.labels.recitedTextTitle}
         </h3>
 
-        <div className="min-h-[68px] p-3 rounded-lg bg-[#f4f6f3] dark:bg-[#0e1815] border border-[#e3e8e2] dark:border-[#1e312a]">
+        <div className="min-h-[68px] p-3 rounded-lg bg-[#f5f6f7] dark:bg-[#1e1e1e] border border-[#e5e7eb] dark:border-[#2b2b2b]">
           {isTranscribing ? (
-            <p className="text-xs text-[#5d6f69] dark:text-[#8ea39b]">{t.actions.analyzing}</p>
+            <p className="text-xs text-[#6b7280] dark:text-[#9ca3af]">{t.actions.analyzing}</p>
           ) : liveTranscript ? (
-            <p dir="rtl" className="font-quran text-xl text-right leading-[2] text-[#14211d] dark:text-[#ebf0ed]">
+            <p dir="rtl" className="font-quran text-xl text-right leading-[2] text-[#141414] dark:text-[#f2f2f2]">
               {liveTranscript}
             </p>
           ) : (
-            <p className="text-xs text-[#697b75] dark:text-[#859b93] leading-relaxed">
+            <p className="text-xs text-[#6b7280] dark:text-[#9ca3af] leading-relaxed">
               {isRecording ? t.labels.recordingHint : t.labels.recitedPlaceholder}
             </p>
           )}
@@ -419,9 +419,9 @@ export function RecitationDeck({
 
       {/* Color-Coded Summary & Mistake Log */}
       {result && (
-        <div className="rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] p-5 space-y-4">
+        <div className="rounded-2xl border border-[#e5e7eb] dark:border-[#2a2a2a] bg-[#ffffff] dark:bg-[#1f1f1f] p-5 space-y-4">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[#14211d] dark:text-[#ebf0ed]">
+            <h3 className="text-sm font-semibold text-[#141414] dark:text-[#f2f2f2]">
               {t.labels.mistakesTitle}
             </h3>
             <span
@@ -437,12 +437,12 @@ export function RecitationDeck({
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-2 py-2.5 border-y border-[#e5eae4] dark:border-[#1f332c] text-center">
+          <div className="grid grid-cols-4 gap-2 py-2.5 border-y border-[#e5e7eb] dark:border-[#2a2a2a] text-center">
             <div>
               <div className="text-sm font-semibold tabular-nums text-[#059669] dark:text-[#34d399]">
                 {result.correctCount}
               </div>
-              <div className="text-[11px] text-[#586b64] dark:text-[#96aaa3] inline-flex items-center gap-0.5 justify-center">
+              <div className="text-[11px] text-[#6b7280] dark:text-[#a1a1aa] inline-flex items-center gap-0.5 justify-center">
                 <Check className="w-3 h-3 text-[#059669]" />
                 {t.labels.correct}
               </div>
@@ -451,7 +451,7 @@ export function RecitationDeck({
               <div className="text-sm font-semibold tabular-nums text-[#dc2626] dark:text-[#f87171]">
                 {result.wrongCount}
               </div>
-              <div className="text-[11px] text-[#586b64] dark:text-[#96aaa3] inline-flex items-center gap-0.5 justify-center">
+              <div className="text-[11px] text-[#6b7280] dark:text-[#a1a1aa] inline-flex items-center gap-0.5 justify-center">
                 <X className="w-3 h-3 text-[#dc2626]" />
                 {t.labels.wrong}
               </div>
@@ -460,7 +460,7 @@ export function RecitationDeck({
               <div className="text-sm font-semibold tabular-nums text-[#d97706] dark:text-[#fbbf24]">
                 {result.skippedCount}
               </div>
-              <div className="text-[11px] text-[#586b64] dark:text-[#96aaa3] inline-flex items-center gap-0.5 justify-center">
+              <div className="text-[11px] text-[#6b7280] dark:text-[#a1a1aa] inline-flex items-center gap-0.5 justify-center">
                 <Minus className="w-3 h-3 text-[#d97706]" />
                 {t.labels.skipped}
               </div>
@@ -469,7 +469,7 @@ export function RecitationDeck({
               <div className="text-sm font-semibold tabular-nums text-[#7c3aed] dark:text-[#a78bfa]">
                 {result.extraCount}
               </div>
-              <div className="text-[11px] text-[#586b64] dark:text-[#96aaa3] inline-flex items-center gap-0.5 justify-center">
+              <div className="text-[11px] text-[#6b7280] dark:text-[#a1a1aa] inline-flex items-center gap-0.5 justify-center">
                 <Plus className="w-3 h-3 text-[#7c3aed]" />
                 {t.labels.extra}
               </div>
@@ -494,7 +494,7 @@ export function RecitationDeck({
                       onSelectMistake(m);
                     }
                   }}
-                  className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#e3e8e2] dark:border-[#21352e] bg-white dark:bg-[#0f1a16] hover:border-[#0e4d3a]/50 cursor-pointer"
+                  className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e2e] bg-white dark:bg-[#202020] hover:border-[#26c485]/50 cursor-pointer"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
@@ -513,15 +513,15 @@ export function RecitationDeck({
                           <Plus className="w-3 h-3" /> {t.labels.extra}
                         </span>
                       )}
-                      <span className="text-[#7c8e87]">·</span>
-                      <span className="text-[#5d6f69] dark:text-[#8ea39b]">
+                      <span className="text-[#9ca3af]">·</span>
+                      <span className="text-[#6b7280] dark:text-[#9ca3af]">
                         {t.labels.ayah} {m.ayahNumberInSurah}
                       </span>
                     </div>
 
                     <div className="mt-1 flex flex-wrap items-baseline gap-2" dir="rtl">
                       {m.expectedText && (
-                        <span className="font-quran text-lg text-[#0e4d3a] dark:text-[#6ee7b7]">
+                        <span className="font-quran text-lg text-[#26c485] dark:text-[#6ee7b7]">
                           {m.expectedText}
                         </span>
                       )}
@@ -549,7 +549,7 @@ export function RecitationDeck({
                       }}
                       title={t.actions.hearWord}
                       aria-label={t.actions.hearWord}
-                      className="w-9 h-9 rounded-lg border border-[#d5dcd4] dark:border-[#284239] flex items-center justify-center text-[#735920] dark:text-[#e6cb86] hover:bg-[#9a7b3b]/15 shrink-0 cursor-pointer disabled:opacity-50"
+                      className="w-9 h-9 rounded-lg border border-[#e0e2e5] dark:border-[#363636] flex items-center justify-center text-[#735920] dark:text-[#e6cb86] hover:bg-[#9a7b3b]/15 shrink-0 cursor-pointer disabled:opacity-50"
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
@@ -560,10 +560,10 @@ export function RecitationDeck({
           )}
 
           {result.mistakes.length > 0 && isOnline && (
-            <div className="pt-2 border-t border-[#e5eae4] dark:border-[#1f332c]">
+            <div className="pt-2 border-t border-[#e5e7eb] dark:border-[#2a2a2a]">
               {coachTip ? (
-                <div className="p-3 rounded-lg bg-[#f4f6f3] dark:bg-[#0e1815] text-xs leading-relaxed text-[#2c3f39] dark:text-[#cbdcd6]">
-                  <div className="font-semibold text-[#0e4d3a] dark:text-[#4bc29a] mb-1">
+                <div className="p-3 rounded-lg bg-[#f5f6f7] dark:bg-[#1e1e1e] text-xs leading-relaxed text-[#374151] dark:text-[#d4d4d8]">
+                  <div className="font-semibold text-[#128c5c] dark:text-[#55e6a5] mb-1">
                     {t.labels.coachTipTitle}
                   </div>
                   <p>{coachTip}</p>
@@ -573,7 +573,7 @@ export function RecitationDeck({
                   type="button"
                   disabled={isLoadingTip}
                   onClick={onRequestTip}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0e4d3a] dark:text-[#4bc29a] hover:underline cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#128c5c] dark:text-[#55e6a5] hover:underline cursor-pointer disabled:opacity-50"
                 >
                   {isLoadingTip ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -589,19 +589,19 @@ export function RecitationDeck({
       )}
 
       {/* Collapsible Manual Arabic Text Test Drawer */}
-      <div className="rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] overflow-hidden">
+      <div className="rounded-2xl border border-[#e5e7eb] dark:border-[#2a2a2a] bg-[#ffffff] dark:bg-[#1f1f1f] overflow-hidden">
         <button
           type="button"
           onClick={() => setManualOpen((o) => !o)}
-          className="w-full px-5 py-3.5 flex items-center justify-between text-xs font-semibold text-[#42544e] dark:text-[#b4c7c0] hover:bg-[#f2f5f1] dark:hover:bg-[#182823] cursor-pointer"
+          className="w-full px-5 py-3.5 flex items-center justify-between text-xs font-semibold text-[#4b5563] dark:text-[#c4c4c8] hover:bg-[#f1f2f4] dark:hover:bg-[#262626] cursor-pointer"
         >
           <span>{t.labels.manualInputTitle}</span>
           {manualOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </button>
 
         {manualOpen && (
-          <div className="px-5 pb-4 space-y-2.5 border-t border-[#e5eae4] dark:border-[#1f332c] pt-3">
-            <p className="text-xs text-[#5d6f69] dark:text-[#8ea39b] leading-relaxed">
+          <div className="px-5 pb-4 space-y-2.5 border-t border-[#e5e7eb] dark:border-[#2a2a2a] pt-3">
+            <p className="text-xs text-[#6b7280] dark:text-[#9ca3af] leading-relaxed">
               {t.labels.manualInputHint}
             </p>
             <textarea
@@ -610,13 +610,13 @@ export function RecitationDeck({
               value={manualText}
               onChange={(e) => setManualText(e.target.value)}
               placeholder={t.labels.manualTextareaPlaceholder}
-              className="w-full rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0e1815] p-2.5 font-quran text-lg text-[#14211d] dark:text-[#ebf0ed] placeholder:font-sans placeholder:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0e4d3a]"
+              className="w-full rounded-lg border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#1e1e1e] p-2.5 font-quran text-lg text-[#141414] dark:text-[#f2f2f2] placeholder:font-sans placeholder:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#26c485]"
             />
             <button
               type="button"
               disabled={!pageData || !manualText.trim()}
               onClick={handleManualSubmit}
-              className="w-full h-10 rounded-lg border border-[#0e4d3a] dark:border-[#2ea880] text-[#0e4d3a] dark:text-[#5ad2aa] text-xs font-semibold hover:bg-[#0e4d3a]/8 cursor-pointer disabled:opacity-45"
+              className="w-full h-10 rounded-lg border border-[#26c485] dark:border-[#55e6a5] text-[#128c5c] dark:text-[#55e6a5] text-xs font-semibold hover:bg-[#26c485]/8 cursor-pointer disabled:opacity-45"
             >
               {t.actions.checkText}
             </button>

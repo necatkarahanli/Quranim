@@ -102,33 +102,65 @@ export function ReciterManagerModal({
 
     let cancelled = false;
     setLoadingDirectory(true);
-    fetch('/api/quran/reciters')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled || !data || !Array.isArray(data.reciters)) return;
-        const knownIds = new Set(ALL_KNOWN_RECITERS.map((r) => r.id));
-        const discovered: ReciterMeta[] = [];
-        for (const r of data.reciters) {
-          if (!r?.id || knownIds.has(r.id)) continue;
-          discovered.push({
-            id: String(r.id),
-            nameTr: String(r.nameEn || r.nameAr || r.id),
-            nameUg: String(r.nameAr || r.nameEn || r.id),
-            nameAr: String(r.nameAr || r.nameEn || r.id),
-            nameEn: String(r.nameEn || r.nameAr || r.id),
-            styleNoteTr: `${Number(r.bitrate) || 128} kbps · Çevrimiçi katalog`,
-            styleNoteUg: `${Number(r.bitrate) || 128} kbps · تور تىزىملىكى`,
-            styleNoteAr: `${Number(r.bitrate) || 128} kbps · مكتبة القراء`,
-            styleNoteEn: `${Number(r.bitrate) || 128} kbps · Online directory`,
-            bitrate: [32, 48, 64, 128, 192].includes(Number(r.bitrate)) ? Number(r.bitrate) : 128,
-          });
+
+    const applyList = (items: { id: string; nameEn?: string; nameAr?: string; bitrate?: number }[]) => {
+      const knownIds = new Set(ALL_KNOWN_RECITERS.map((r) => r.id));
+      const discovered: ReciterMeta[] = [];
+      for (const r of items) {
+        if (!r?.id || knownIds.has(r.id)) continue;
+        const br = Number(r.bitrate);
+        const safeBr = [32, 48, 64, 128, 192].includes(br) ? br : 128;
+        discovered.push({
+          id: String(r.id),
+          nameTr: String(r.nameEn || r.nameAr || r.id),
+          nameUg: String(r.nameAr || r.nameEn || r.id),
+          nameAr: String(r.nameAr || r.nameEn || r.id),
+          nameEn: String(r.nameEn || r.nameAr || r.id),
+          styleNoteTr: `${safeBr} kbps · Çevrimiçi katalog`,
+          styleNoteUg: `${safeBr} kbps · تور تىزىملىكى`,
+          styleNoteAr: `${safeBr} kbps · مكتبة القراء`,
+          styleNoteEn: `${safeBr} kbps · Online directory`,
+          bitrate: safeBr,
+        });
+      }
+      setOnlineExtras(discovered);
+    };
+
+    (async () => {
+      try {
+        const res = await fetch('/api/quran/reciters');
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && Array.isArray(data?.reciters)) {
+            applyList(data.reciters);
+            return;
+          }
         }
-        setOnlineExtras(discovered);
-      })
-      .catch(() => {})
-      .finally(() => {
+      } catch {
+        // Standalone APK mode has no private backend — fall through to direct public API
+      }
+
+      try {
+        const res = await fetch('https://api.alquran.cloud/v1/edition/format/audio');
+        if (!res.ok) return;
+        const json = await res.json();
+        const rawList = Array.isArray(json?.data) ? json.data : [];
+        if (cancelled) return;
+        const mapped = rawList
+          .filter((item: { identifier?: string; language?: string }) => item?.identifier && item.language === 'ar')
+          .map((item: { identifier: string; englishName?: string; name?: string }) => ({
+            id: item.identifier,
+            nameEn: item.englishName || item.name || item.identifier,
+            nameAr: item.name || item.englishName || item.identifier,
+            bitrate: 128,
+          }));
+        applyList(mapped);
+      } catch {
+        // Offline or unreachable — bundled reciters remain available
+      } finally {
         if (!cancelled) setLoadingDirectory(false);
-      });
+      }
+    })();
 
     return () => {
       cancelled = true;
@@ -382,16 +414,21 @@ export function ReciterManagerModal({
         dir={isRtl ? 'rtl' : 'ltr'}
         aria-label={copy.title}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-2xl max-h-[90vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] overflow-hidden"
+        className="w-full sm:max-w-2xl max-h-[90vh] flex flex-col rounded-t-[28px] sm:rounded-[24px] border border-[#e5e7eb] dark:border-[#2a2a2a] bg-[#ffffff] dark:bg-[#1e1e1e] overflow-hidden shadow-2xl"
       >
+        {/* Mobile Drag Handle */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+          <span className="w-10 h-1 rounded-full bg-[#d4d4d8] dark:bg-[#404040]" />
+        </div>
+
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-4 pb-3 border-b border-[#e5eae4] dark:border-[#1f332c] shrink-0">
+        <div className="flex items-start justify-between gap-3 px-5 sm:px-6 pt-3 sm:pt-5 pb-3.5 border-b border-[#e5e7eb] dark:border-[#2a2a2a] shrink-0">
           <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-semibold text-[#14211d] dark:text-[#ebf0ed] inline-flex items-center gap-2">
-              <Volume2 className="w-5 h-5 text-[#0e4d3a] dark:text-[#4bc29a] shrink-0" />
+            <h2 className="text-[20px] font-bold tracking-tight text-[#141414] dark:text-[#f2f2f2] inline-flex items-center gap-2">
+              <Volume2 className="w-5 h-5 text-[#128c5c] dark:text-[#55e6a5] shrink-0" />
               <span className="truncate">{copy.title}</span>
             </h2>
-            <p className="mt-1 text-xs text-[#5d6f69] dark:text-[#8ea39b] leading-relaxed">
+            <p className="mt-1 text-xs text-[#6b7280] dark:text-[#9ca3af] leading-relaxed">
               {copy.subtitle}
             </p>
           </div>
@@ -399,22 +436,22 @@ export function ReciterManagerModal({
             type="button"
             onClick={onClose}
             aria-label={copy.close}
-            className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-[#556761] dark:text-[#98aca5] hover:bg-[#edf1ec] dark:hover:bg-[#1b2f29] cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[#6b7280] dark:text-[#a1a1aa] hover:bg-[#f1f2f4] dark:hover:bg-[#2b2b2b] cursor-pointer shrink-0 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Search + Offline Banner */}
-        <div className="px-4 sm:px-6 py-3 border-b border-[#e5eae4] dark:border-[#1f332c] space-y-2 shrink-0 bg-[#f6f8f5] dark:bg-[#0f1a16]">
+        <div className="px-5 sm:px-6 py-3 border-b border-[#e5e7eb] dark:border-[#2a2a2a] space-y-2 shrink-0 bg-[#f5f6f7] dark:bg-[#191919]">
           <div className="relative">
-            <Search className="w-4 h-4 text-[#6c7f78] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#6b7280] dark:text-[#9ca3af] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={copy.searchPlaceholder}
-              className="w-full h-10 ps-9 pe-3 rounded-xl border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#13201c] text-sm text-[#14211d] dark:text-[#ebf0ed] focus:outline-none focus:ring-2 focus:ring-[#0e4d3a]"
+              className="w-full h-10 ps-9 pe-3 rounded-xl border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#1e1e1e] text-sm text-[#141414] dark:text-[#f2f2f2] focus:outline-none focus:ring-2 focus:ring-[#26c485]"
             />
           </div>
 
@@ -426,7 +463,7 @@ export function ReciterManagerModal({
           )}
 
           {loadingDirectory && (
-            <div className="inline-flex items-center gap-1.5 text-xs text-[#5d6f69] dark:text-[#8ea39b]">
+            <div className="inline-flex items-center gap-1.5 text-xs text-[#6b7280] dark:text-[#9ca3af]">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               <span>{copy.loading}</span>
             </div>
@@ -445,7 +482,7 @@ export function ReciterManagerModal({
         {/* Scrollable Reciters Catalog */}
         <div className="flex-1 overflow-y-auto quiet-scroll px-4 sm:px-6 py-3 space-y-2.5">
           {catalog.length === 0 ? (
-            <div className="py-12 text-center text-sm text-[#5d6f69] dark:text-[#8ea39b]">
+            <div className="py-12 text-center text-sm text-[#6b7280] dark:text-[#9ca3af]">
               {copy.empty}
             </div>
           ) : (
@@ -466,18 +503,18 @@ export function ReciterManagerModal({
                   key={r.id}
                   className={`p-3.5 rounded-xl border transition-colors space-y-2.5 ${
                     isActive
-                      ? 'border-[#0e4d3a] dark:border-[#2ea880] bg-[#0e4d3a]/5 dark:bg-[#2ea880]/10'
-                      : 'border-[#dfe4de] dark:border-[#22362f] bg-white dark:bg-[#0f1a16]'
+                      ? 'border-[#26c485] dark:border-[#55e6a5] bg-[#26c485]/5 dark:bg-[#55e6a5]/10'
+                      : 'border-[#e5e7eb] dark:border-[#2e2e2e] bg-white dark:bg-[#202020]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-semibold text-[#14211d] dark:text-[#ebf0ed]">
+                        <span className="text-sm font-semibold text-[#141414] dark:text-[#f2f2f2]">
                           {getLocalName(r)}
                         </span>
                         {r.isDefault && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#e8ede7] dark:bg-[#1f332c] text-[10px] font-medium text-[#4a5d56] dark:text-[#9cb1a9]">
+                          <span className="px-1.5 py-0.5 rounded bg-[#eceef0] dark:bg-[#2a2a2a] text-[10px] font-medium text-[#4a5d56] dark:text-[#a1a1aa]">
                             {copy.defaultTag}
                           </span>
                         )}
@@ -487,10 +524,10 @@ export function ReciterManagerModal({
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 text-xs text-[#5d6f69] dark:text-[#8ea39b] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <div className="mt-0.5 text-xs text-[#6b7280] dark:text-[#9ca3af] flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span>{getLocalNote(r)}</span>
                         <span>·</span>
-                        <span className="tabular-nums font-medium text-[#0e4d3a] dark:text-[#4bc29a]">
+                        <span className="tabular-nums font-medium text-[#128c5c] dark:text-[#55e6a5]">
                           {cachedCount} / {TOTAL_QURAN_AYAHS} {copy.cachedLabel}
                         </span>
                       </div>
@@ -504,7 +541,7 @@ export function ReciterManagerModal({
                         className={`w-9 h-9 rounded-lg border inline-flex items-center justify-center cursor-pointer transition-colors ${
                           previewId === r.id
                             ? 'border-[#9a7b3b] bg-[#9a7b3b] text-white'
-                            : 'border-[#d5dcd4] dark:border-[#284239] bg-[#f8f9f7] dark:bg-[#13201c] text-[#1c2f29] dark:text-[#d8e6df] hover:bg-[#edf1ec]'
+                            : 'border-[#e0e2e5] dark:border-[#363636] bg-[#f6f7f8] dark:bg-[#1f1f1f] text-[#1f1f1f] dark:text-[#e5e5e5] hover:bg-[#f1f2f4]'
                         }`}
                       >
                         {previewLoadingId === r.id ? (
@@ -523,13 +560,13 @@ export function ReciterManagerModal({
                             ensureAddedAndBuild(r);
                             onSelectReciter(r.id);
                           }}
-                          className="h-9 px-3 rounded-lg bg-[#0e4d3a] dark:bg-[#2ea880] text-white dark:text-[#081310] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[#12614a]"
+                          className="h-9 px-3 rounded-lg bg-[#55e6a5] dark:bg-[#55e6a5] text-[#092117] dark:text-[#092117] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[#1eb076]"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>{copy.addBtn}</span>
                         </button>
                       ) : isActive ? (
-                        <span className="h-9 px-3 rounded-lg bg-[#0e4d3a]/12 dark:bg-[#2ea880]/20 text-[#0e4d3a] dark:text-[#5ad2aa] text-xs font-semibold inline-flex items-center gap-1">
+                        <span className="h-9 px-3 rounded-lg bg-[#26c485]/12 dark:bg-[#55e6a5]/20 text-[#128c5c] dark:text-[#55e6a5] text-xs font-semibold inline-flex items-center gap-1">
                           <Check className="w-3.5 h-3.5" />
                           <span>{copy.activeBadge}</span>
                         </span>
@@ -537,7 +574,7 @@ export function ReciterManagerModal({
                         <button
                           type="button"
                           onClick={() => onSelectReciter(r.id)}
-                          className="h-9 px-3 rounded-lg border border-[#0e4d3a] dark:border-[#2ea880] text-[#0e4d3a] dark:text-[#5ad2aa] text-xs font-semibold cursor-pointer hover:bg-[#0e4d3a]/8"
+                          className="h-9 px-3 rounded-lg border border-[#26c485] dark:border-[#55e6a5] text-[#128c5c] dark:text-[#55e6a5] text-xs font-semibold cursor-pointer hover:bg-[#26c485]/8"
                         >
                           {copy.useBtn}
                         </button>
@@ -547,8 +584,8 @@ export function ReciterManagerModal({
 
                   {/* Active Download Progress Bar OR Download Action Row */}
                   {isDownloadingThis ? (
-                    <div className="p-2.5 rounded-lg bg-[#0e4d3a]/8 dark:bg-[#2ea880]/15 space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#0e4d3a] dark:text-[#6ee7b7]">
+                    <div className="p-2.5 rounded-lg bg-[#26c485]/8 dark:bg-[#55e6a5]/15 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#26c485] dark:text-[#6ee7b7]">
                         <span className="inline-flex items-center gap-1.5 tabular-nums">
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           {downloadState.done} / {downloadState.total} ({dlPct}%)
@@ -566,7 +603,7 @@ export function ReciterManagerModal({
                       </div>
                       <div className="h-2 rounded-full bg-[#d7e2db] dark:bg-[#1e332c] overflow-hidden">
                         <div
-                          className="h-full bg-[#0e4d3a] dark:bg-[#2ea880] transition-all duration-150"
+                          className="h-full bg-[#26c485] dark:bg-[#55e6a5] transition-all duration-150"
                           style={{ width: `${dlPct}%` }}
                         />
                       </div>
@@ -588,7 +625,7 @@ export function ReciterManagerModal({
                             type="button"
                             disabled={!isOnline || isOtherDownloading}
                             onClick={() => handleStartDownload(r, 'page')}
-                            className="h-8 px-2.5 rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-[#f8f9f7] dark:bg-[#13201c] text-xs font-medium text-[#1c2f29] dark:text-[#d8e6df] hover:bg-[#edf1ec] disabled:opacity-45 cursor-pointer"
+                            className="h-8 px-2.5 rounded-lg border border-[#e0e2e5] dark:border-[#363636] bg-[#f6f7f8] dark:bg-[#1f1f1f] text-xs font-medium text-[#1f1f1f] dark:text-[#e5e5e5] hover:bg-[#f1f2f4] disabled:opacity-45 cursor-pointer"
                           >
                             {copy.downloadPage}
                           </button>
@@ -600,7 +637,7 @@ export function ReciterManagerModal({
                           <button
                             type="button"
                             onClick={() => handleDeleteAudio(r.id)}
-                            className="inline-flex items-center gap-1 text-[11px] text-[#6d7f78] hover:text-[#dc2626] dark:text-[#8ea39b] dark:hover:text-[#f87171] cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] text-[#6d7f78] hover:text-[#dc2626] dark:text-[#9ca3af] dark:hover:text-[#f87171] cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" />
                             <span>{copy.deleteAudio}</span>
@@ -610,7 +647,7 @@ export function ReciterManagerModal({
                           <button
                             type="button"
                             onClick={() => onRemoveCustomReciter(r.id)}
-                            className="inline-flex items-center gap-1 text-[11px] text-[#6d7f78] hover:text-[#dc2626] dark:text-[#8ea39b] dark:hover:text-[#f87171] cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] text-[#6d7f78] hover:text-[#dc2626] dark:text-[#9ca3af] dark:hover:text-[#f87171] cursor-pointer"
                           >
                             <X className="w-3 h-3" />
                             <span>{copy.removeReciter}</span>

@@ -26,7 +26,7 @@ export function JuzBrowser({
   return (
     <section className="space-y-8">
       {/* Editorial banner with generated architectural photography */}
-      <div className="relative overflow-hidden rounded-xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#14251f] min-h-[200px] flex items-end">
+      <div className="relative overflow-hidden rounded-xl border border-[#e5e7eb] dark:border-[#2a2a2a] bg-[#14251f] min-h-[200px] flex items-end">
         <img
           src="/src/assets/images/mushaf_sanctuary_banner_1798483823826.jpg"
           alt={t.juzView.title}
@@ -56,7 +56,7 @@ export function JuzBrowser({
                 className="bg-transparent text-xs sm:text-sm font-medium focus:outline-none cursor-pointer"
               >
                 {LANGUAGE_OPTIONS.map((opt) => (
-                  <option key={opt.code} value={opt.code} className="text-[#14211d]">
+                  <option key={opt.code} value={opt.code} className="text-[#141414]">
                     {opt.label}
                   </option>
                 ))}
@@ -90,16 +90,16 @@ export function JuzBrowser({
               key={juz.number}
               type="button"
               onClick={() => onOpenPage(juz.startPage)}
-              className="group text-start flex flex-col justify-between p-5 rounded-xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] hover:border-[#0e4d3a] dark:hover:border-[#2ea880] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0e4d3a]"
+              className="group text-start flex flex-col justify-between p-5 rounded-xl border border-[#e5e7eb] dark:border-[#2a2a2a] bg-[#ffffff] dark:bg-[#1f1f1f] hover:border-[#26c485] dark:hover:border-[#55e6a5] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#26c485]"
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="text-xs font-medium text-[#5d6f69] dark:text-[#8ea39b] tabular-nums">
+                  <div className="text-xs font-medium text-[#6b7280] dark:text-[#9ca3af] tabular-nums">
                     {t.labels.juz} {juz.number}
                     <span className="mx-1.5" aria-hidden="true">·</span>
                     {t.labels.page} {juz.startPage}–{juz.endPage}
                   </div>
-                  <h2 className="mt-1.5 text-base font-semibold text-[#14211d] dark:text-[#ebf0ed] group-hover:text-[#0e4d3a] dark:group-hover:text-[#4bc29a] transition-colors">
+                  <h2 className="mt-1.5 text-base font-semibold text-[#141414] dark:text-[#f2f2f2] group-hover:text-[#128c5c] dark:group-hover:text-[#55e6a5] transition-colors">
                     {surahName}
                     <span className="mx-1.5 text-[#8c9d96] font-normal tabular-nums">
                       {juz.startSurah}:{juz.startAyah}
@@ -115,15 +115,15 @@ export function JuzBrowser({
               </div>
 
               <div className="mt-5">
-                <div className="flex items-center justify-between text-xs text-[#5d6f69] dark:text-[#8ea39b] mb-1.5 tabular-nums">
+                <div className="flex items-center justify-between text-xs text-[#6b7280] dark:text-[#9ca3af] mb-1.5 tabular-nums">
                   <span>
                     {practicedInJuz} / {totalPages} {t.labels.pages}
                   </span>
                   <span>{pct}%</span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-[#e4e9e3] dark:bg-[#20352e] overflow-hidden">
+                <div className="h-1.5 w-full rounded-full bg-[#e5e7eb] dark:bg-[#2c2c2c] overflow-hidden">
                   <div
-                    className="h-full bg-[#0e4d3a] dark:bg-[#2ea880] transition-all duration-300"
+                    className="h-full bg-[#26c485] dark:bg-[#55e6a5] transition-all duration-300"
                     style={{ width: `${pct}%` }}
                   />
                 </div>

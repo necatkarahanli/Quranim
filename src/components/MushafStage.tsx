@@ -17,6 +17,7 @@ import { getSurahLocalizedName, toArabicDigits } from '../data/quranIndex';
 import { MUTASHABIHAT_MAP } from '../data/mutashabihat';
 import { getFirstLetterHint } from '../utils/arabicAlign';
 import { getTajweedClassName, getWordTajweedRule } from '../utils/tajweed';
+import { MadinaHtmlRenderer } from './MadinaHtmlRenderer';
 import type {
   AlignmentStatus,
   HideMode,
@@ -26,6 +27,7 @@ import type {
   QuranPageData,
   QuranWord,
   RecitationResult,
+  StoredMistakeRecord,
   ViewMode,
   WordAlignment,
 } from '../types';
@@ -41,7 +43,11 @@ interface MushafStageProps {
   viewMode: ViewMode;
   practiceMode: PracticeMode;
   hideMode: HideMode;
+  isDark?: boolean;
   tajweedColors: boolean;
+  highlightMistakeHistory?: boolean;
+  highlightSimilarPhrases?: boolean;
+  savedMistakes?: StoredMistakeRecord[];
   revealedWordIds: Set<string>;
   onRevealWord: (wordId: string) => void;
   showTranslation: boolean;
@@ -56,9 +62,10 @@ interface MushafStageProps {
   onTogglePlayAyah: (ayah: QuranAyah) => void;
   onSpeakWord: (text: string) => void;
   isSpeakingTts: boolean;
+  immersionMode?: boolean;
 }
 
-// Calligraphic ornate Medina Mushaf (1405) Surah header cartouche (matches Screenshots 1, 3, 8)
+// Authentic monochrome Medina Mushaf (1405) Surah header cartouche (matches Tarteel Screenshots 1, 3, 5, 8)
 function MedinaSurahCartouche({
   arabicName,
   localName,
@@ -69,57 +76,59 @@ function MedinaSurahCartouche({
   surahNumber: number;
 }) {
   return (
-    <div className="my-2.5 first:mt-0 w-full select-none">
-      <div className="relative flex items-center justify-center rounded-md border-[1.5px] border-[#1c2b26] dark:border-[#9fb3ab] bg-[#f4f2ea] dark:bg-[#192b24] px-3 py-1.5 overflow-hidden">
-        {/* Left & Right subtle geometric arabesque side ornaments */}
+    <div className="my-2 first:mt-0 w-full select-none">
+      <div className="relative flex items-center justify-center rounded-[4px] border-[1.75px] border-[#111111] dark:border-[#e5e5e5] bg-white dark:bg-[#1b1b1b] px-2 sm:px-3 py-1 overflow-hidden">
+        {/* Left & Right classic calligraphic ornamental medallions */}
         <svg
           aria-hidden="true"
-          viewBox="0 0 80 40"
-          className="hidden sm:block w-16 h-8 text-[#1c2b26]/70 dark:text-[#b9ccc4]/60 shrink-0"
+          viewBox="0 0 110 40"
+          className="hidden sm:block w-24 h-8 text-[#111111] dark:text-[#e5e5e5] shrink-0"
           fill="none"
         >
-          <path d="M0 20C14 4 26 4 40 20C26 36 14 36 0 20Z" stroke="currentColor" strokeWidth="1.2" />
-          <circle cx="20" cy="20" r="5" stroke="currentColor" strokeWidth="1.1" />
-          <path d="M40 20C54 4 66 4 78 20C66 36 54 36 40 20Z" stroke="currentColor" strokeWidth="1.2" />
-          <circle cx="59" cy="20" r="3" fill="currentColor" opacity="0.35" />
+          <path d="M2 2C20 2 34 10 42 20C34 30 20 38 2 38" stroke="currentColor" strokeWidth="1.5" />
+          <ellipse cx="64" cy="20" rx="18" ry="14" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M6 10C18 10 26 15 30 20C26 25 18 30 6 30" stroke="currentColor" strokeWidth="1.1" />
+          <path d="M12 20C16 14 22 14 26 20C22 26 16 26 12 20Z" stroke="currentColor" strokeWidth="1.1" />
+          <path d="M84 6C94 12 98 20 108 20C98 20 94 28 84 34" stroke="currentColor" strokeWidth="1.4" />
         </svg>
 
-        <div className="flex-1 flex flex-col items-center justify-center px-3">
+        <div className="flex-1 flex flex-col items-center justify-center px-3 py-0.5 rounded-[12px] border border-[#111111]/60 dark:border-[#e5e5e5]/50">
           <div
             dir="rtl"
-            className="font-quran text-2xl sm:text-[28px] text-[#0e3f30] dark:text-[#e6f2ec] leading-tight"
+            className="font-quran text-2xl sm:text-[27px] text-[#111111] dark:text-[#f5f5f5] leading-tight"
           >
             {arabicName}
           </div>
-          <div className="text-[11px] text-[#5d6f69] dark:text-[#9cb1a9] tabular-nums">
+          <div className="sr-only">
             {surahNumber} · {localName}
           </div>
         </div>
 
         <svg
           aria-hidden="true"
-          viewBox="0 0 80 40"
-          className="hidden sm:block w-16 h-8 text-[#1c2b26]/70 dark:text-[#b9ccc4]/60 shrink-0 rotate-180"
+          viewBox="0 0 110 40"
+          className="hidden sm:block w-24 h-8 text-[#111111] dark:text-[#e5e5e5] shrink-0 rotate-180"
           fill="none"
         >
-          <path d="M0 20C14 4 26 4 40 20C26 36 14 36 0 20Z" stroke="currentColor" strokeWidth="1.2" />
-          <circle cx="20" cy="20" r="5" stroke="currentColor" strokeWidth="1.1" />
-          <path d="M40 20C54 4 66 4 78 20C66 36 54 36 40 20Z" stroke="currentColor" strokeWidth="1.2" />
-          <circle cx="59" cy="20" r="3" fill="currentColor" opacity="0.35" />
+          <path d="M2 2C20 2 34 10 42 20C34 30 20 38 2 38" stroke="currentColor" strokeWidth="1.5" />
+          <ellipse cx="64" cy="20" rx="18" ry="14" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M6 10C18 10 26 15 30 20C26 25 18 30 6 30" stroke="currentColor" strokeWidth="1.1" />
+          <path d="M12 20C16 14 22 14 26 20C22 26 16 26 12 20Z" stroke="currentColor" strokeWidth="1.1" />
+          <path d="M84 6C94 12 98 20 108 20C98 20 94 28 84 34" stroke="currentColor" strokeWidth="1.4" />
         </svg>
       </div>
     </div>
   );
 }
 
-// Ornate Ayah rosette medallion (matches Medina Mushaf 1405 circle markers)
+// Delicate monochrome Medina Mushaf Ayah rosette medallion (matches Tarteel Screenshots 1, 3, 5, 8)
 function MedinaAyahRosette({ number }: { number: number }) {
   return (
     <span
       dir="ltr"
       aria-label={`Ayah ${number}`}
-      className="inline-flex items-center justify-center align-middle mx-1.5 w-[1.6em] h-[1.6em] rounded-full border border-[#8f7132]/70 dark:border-[#d6b66f]/65 bg-[#f4f1e6] dark:bg-[#1b2d26] text-[#59441a] dark:text-[#ecd18d] font-quran select-none leading-none"
-      style={{ fontSize: '0.58em' }}
+      className="relative inline-flex items-center justify-center align-middle mx-1.5 w-[1.68em] h-[1.68em] rounded-full border-[1.25px] border-[#1c1c1c]/80 dark:border-[#e5e5e5]/75 bg-white dark:bg-[#1b1b1b] text-[#111111] dark:text-[#f2f2f2] font-quran select-none leading-none shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.9),inset_0_0_0_2.2px_rgba(0,0,0,0.45)] dark:shadow-[inset_0_0_0_1.5px_rgba(27,27,27,0.95),inset_0_0_0_2.2px_rgba(255,255,255,0.4)]"
+      style={{ fontSize: '0.56em' }}
     >
       {toArabicDigits(number)}
     </span>
@@ -141,7 +150,11 @@ export function MushafStage({
   viewMode,
   practiceMode,
   hideMode,
+  isDark = false,
   tajweedColors,
+  highlightMistakeHistory = false,
+  highlightSimilarPhrases = false,
+  savedMistakes = [],
   revealedWordIds,
   onRevealWord,
   showTranslation,
@@ -156,11 +169,13 @@ export function MushafStage({
   onTogglePlayAyah,
   onSpeakWord,
   isSpeakingTts,
+  immersionMode = false,
 }: MushafStageProps) {
   // Per-verse on-demand translation state ("Tercüme istenilince çıksın")
   const [openedTranslationAyahs, setOpenedTranslationAyahs] = useState<Set<number>>(
     () => new Set(),
   );
+  const [qmhFailed, setQmhFailed] = useState<boolean>(false);
 
   useEffect(() => {
     setOpenedTranslationAyahs(new Set());
@@ -183,6 +198,17 @@ export function MushafStage({
     }
     return map;
   }, [result]);
+
+  const historicalMistakeWordIds = useMemo(() => {
+    const set = new Set<string>();
+    if (!highlightMistakeHistory || !pageData) return set;
+    for (const m of savedMistakes) {
+      if (m.page === pageData.page && !m.resolved) {
+        set.add(`${m.surahNumber}:${m.ayahNumberInSurah}:${m.wordIndex}`);
+      }
+    }
+    return set;
+  }, [highlightMistakeHistory, pageData, savedMistakes]);
 
   const extrasByAyahKey = useMemo(() => {
     const map = new Map<string, WordAlignment[]>();
@@ -219,24 +245,24 @@ export function MushafStage({
     isConcealed: boolean,
   ): string => {
     const base =
-      'inline rounded-md px-[2px] py-[1px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0e4d3a]';
+      'inline rounded-md px-[2px] py-[1px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#55e6a5]';
     const selRing = isSelected
-      ? 'ring-2 ring-[#0e4d3a] dark:ring-[#2ea880] ring-offset-1 ring-offset-[#fbfcf9] dark:ring-offset-[#13201c]'
+      ? 'ring-2 ring-[#45d896] ring-offset-1 ring-offset-white dark:ring-offset-[#1b1b1b]'
       : '';
 
     if (status === 'correct') {
-      return `${base} ${selRing} text-[#065f46] dark:text-[#6ee7b7] bg-[#059669]/12 dark:bg-[#10b981]/20`;
+      return `${base} ${selRing} text-[#0a7a4b] dark:text-[#55e6a5] bg-[#55e6a5]/14 dark:bg-[#55e6a5]/18`;
     }
     if (status === 'wrong') {
-      return `${base} ${selRing} bg-[#dc2626]/14 dark:bg-[#ef4444]/24 text-[#991b1b] dark:text-[#fca5a5] underline decoration-[#dc2626] decoration-2 underline-offset-[6px]`;
+      return `${base} ${selRing} bg-[#ef4444]/14 dark:bg-[#ef4444]/24 text-[#b91c1c] dark:text-[#fca5a5] underline decoration-[#ef4444] decoration-2 underline-offset-[6px]`;
     }
     if (status === 'skipped') {
-      return `${base} ${selRing} bg-[#d97706]/14 dark:bg-[#f59e0b]/20 text-[#92400e] dark:text-[#fcd34d] underline decoration-[#d97706] decoration-dashed decoration-2 underline-offset-[6px]`;
+      return `${base} ${selRing} bg-[#eab308]/16 dark:bg-[#eab308]/20 text-[#92400e] dark:text-[#fde047] underline decoration-[#eab308] decoration-dashed decoration-2 underline-offset-[6px]`;
     }
     if (isConcealed) {
       return `${base} ${selRing} hover:opacity-85`;
     }
-    return `${base} ${selRing} hover:bg-[#0e4d3a]/8 dark:hover:bg-[#2ea880]/14 text-[#14211d] dark:text-[#ecf2ef]`;
+    return `${base} ${selRing} hover:bg-black/5 dark:hover:bg-white/8 text-[#111111] dark:text-[#f2f2f2]`;
   };
 
   const renderWordButton = (word: QuranWord, allowTajweed = true) => {
@@ -261,12 +287,27 @@ export function MushafStage({
         ? getWholeWordTajweedClass(word.text, true)
         : '';
 
+    const isPastMistake =
+      !shouldHide && !status && historicalMistakeWordIds.has(word.id);
+    const isSimilarPhrase =
+      !shouldHide &&
+      !status &&
+      !isPastMistake &&
+      highlightSimilarPhrases &&
+      Boolean(MUTASHABIHAT_MAP[`${word.surahNumber}:${word.ayahNumberInSurah}`]);
+
+    const extraHighlightCls = isPastMistake
+      ? 'bg-[#ef4444]/14 dark:bg-[#ef4444]/24 underline decoration-[#ef4444]/80 decoration-wavy underline-offset-[5px]'
+      : isSimilarPhrase
+        ? 'bg-[#3b82f6]/12 dark:bg-[#60a5fa]/18 underline decoration-[#3b82f6]/60 decoration-dotted underline-offset-[5px]'
+        : '';
+
     return (
       <button
         key={word.id}
         type="button"
         onClick={handleClick}
-        className={`${getWordClasses(status, isSelected, shouldHide)} ${tajweedCls}`}
+        className={`${getWordClasses(status, isSelected, shouldHide)} ${tajweedCls} ${extraHighlightCls}`}
         title={
           shouldHide
             ? t.labels.tapHiddenHint
@@ -280,7 +321,7 @@ export function MushafStage({
         ) : shouldHide && hideMode === 'blocks' ? (
           <span
             aria-label="hidden word"
-            className="inline-block h-[0.95em] mx-[1px] rounded-md bg-[#e5e3de] dark:bg-[#263832] border border-[#d6d4ce] dark:border-[#324a42] align-middle"
+            className="inline-block h-[0.95em] mx-[1px] rounded-md bg-[#efefef] dark:bg-[#2a2a2a] border border-[#e0e0e0] dark:border-[#3a3a3a] align-middle"
             style={{ width: `${blockWidthEm}em` }}
           />
         ) : shouldHide && hideMode === 'lines' ? (
@@ -292,7 +333,7 @@ export function MushafStage({
             _
           </span>
         ) : shouldHide && hideMode === 'first-letter' ? (
-          <span className="text-[#5c6f68] dark:text-[#9cb2aa]">
+          <span className="text-[#6b7280] dark:text-[#9ca3af]">
             {getFirstLetterHint(word.text)}
           </span>
         ) : (
@@ -304,13 +345,13 @@ export function MushafStage({
 
   if (loading) {
     return (
-      <div className="mushaf-sheet mushaf-frame rounded-xl border border-[#dfe4de] dark:border-[#1f332c] p-6 sm:p-10 min-h-[280px] flex flex-col justify-center items-center gap-4">
-        <div className="w-8 h-8 rounded-full border-2 border-[#0e4d3a]/25 border-t-[#0e4d3a] dark:border-t-[#2ea880] animate-spin" />
-        <div className="space-y-3 w-full max-w-lg opacity-40">
-          <div className="h-7 bg-[#cfd7ce] dark:bg-[#233831] rounded w-2/3 mx-auto" />
-          <div className="h-6 bg-[#cfd7ce] dark:bg-[#233831] rounded w-full" />
-          <div className="h-6 bg-[#cfd7ce] dark:bg-[#233831] rounded w-11/12 mx-auto" />
-          <div className="h-6 bg-[#cfd7ce] dark:bg-[#233831] rounded w-full" />
+      <div className="mushaf-sheet mushaf-frame rounded-xl border border-[#e5e7eb] dark:border-[#2a2a2a] p-6 sm:p-10 min-h-[280px] flex flex-col justify-center items-center gap-4">
+        <div className="w-8 h-8 rounded-full border-2 border-[#55e6a5]/30 border-t-[#26c485] animate-spin" />
+        <div className="space-y-3 w-full max-w-lg opacity-45">
+          <div className="h-7 bg-[#e5e7eb] dark:bg-[#2f2f2f] rounded w-2/3 mx-auto" />
+          <div className="h-6 bg-[#e5e7eb] dark:bg-[#2f2f2f] rounded w-full" />
+          <div className="h-6 bg-[#e5e7eb] dark:bg-[#2f2f2f] rounded w-11/12 mx-auto" />
+          <div className="h-6 bg-[#e5e7eb] dark:bg-[#2f2f2f] rounded w-full" />
         </div>
       </div>
     );
@@ -318,15 +359,15 @@ export function MushafStage({
 
   if (error || !pageData) {
     return (
-      <div className="mushaf-sheet rounded-xl border border-[#dfe4de] dark:border-[#1f332c] p-6 min-h-[260px] flex flex-col items-center justify-center text-center gap-4">
-        <AlertCircle className="w-9 h-9 text-[#dc2626] dark:text-[#f87171]" />
-        <p className="text-sm text-[#42544e] dark:text-[#b2c5be] max-w-md">
+      <div className="mushaf-sheet rounded-xl border border-[#e5e7eb] dark:border-[#2a2a2a] p-6 min-h-[260px] flex flex-col items-center justify-center text-center gap-4">
+        <AlertCircle className="w-9 h-9 text-[#ef4444]" />
+        <p className="text-sm text-[#4b5563] dark:text-[#a3a3a3] max-w-md">
           {error || t.errors.pageLoadFailed}
         </p>
         <button
           type="button"
           onClick={onRetryLoad}
-          className="px-4 py-2 rounded-lg bg-[#0e4d3a] dark:bg-[#2ea880] text-white dark:text-[#081310] text-sm font-medium hover:bg-[#12614a] cursor-pointer"
+          className="px-4 py-2 rounded-full bg-[#55e6a5] text-[#092117] text-sm font-semibold hover:bg-[#45d896] cursor-pointer"
         >
           {t.actions.retry}
         </button>
@@ -344,35 +385,39 @@ export function MushafStage({
     .filter((x) => Boolean(x.hint));
 
   return (
-    <div className="relative mushaf-sheet mushaf-frame rounded-2xl border border-[#d6d4c9] dark:border-[#243931] p-3.5 sm:p-5 lg:p-6 flex flex-col">
-      <div>
-        {/* Medina Mushaf Page Header Metadata */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d8d5c9] dark:border-[#243931] pb-2 mb-3 text-xs sm:text-sm text-[#536660] dark:text-[#9bb0a8]">
-          <div className="font-medium tabular-nums">
-            <span>
-              {t.labels.juz} {pageData.juz}
-            </span>
-            <span className="mx-2 opacity-50">·</span>
-            <span className="text-[#14211d] dark:text-[#e6efe9] font-semibold">
-              {surahNamesJoined}
-            </span>
-          </div>
-          <div className="flex items-center gap-2 tabular-nums">
-            {(pageData.source === 'indexeddb' || pageData.source === 'bundled') && (
-              <span className="text-[11px] font-medium text-[#059669] dark:text-[#4bc29a]">
-                {t.labels.cachedSource} ·
+    <div
+      className={`relative mushaf-sheet flex flex-col ${
+        immersionMode
+          ? 'w-full h-full flex-1 min-h-0 justify-center overflow-hidden rounded-none sm:rounded-[16px] border-0 sm:border sm:border-[#e5e7eb] dark:sm:border-[#262626] px-1 sm:px-4 py-1'
+          : 'mushaf-frame rounded-xl border border-[#e5e7eb] dark:border-[#2a2a2a] px-3 sm:px-5 lg:px-6 pt-3 pb-4'
+      }`}
+    >
+      <div className={immersionMode ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : ''}>
+        {/* Minimal Tarteel Page Header Metadata (hidden in pure full-page mode) */}
+        {!immersionMode && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 text-[11px] sm:text-xs text-[#6b7280] dark:text-[#9ca3af] border-b border-[#f0f0f0] dark:border-[#262626]">
+            <div className="font-medium tabular-nums">
+              <span>{t.labels.juz} {pageData.juz}</span>
+              <span className="mx-1.5 opacity-40">·</span>
+              <span className="text-[#111111] dark:text-[#f2f2f2] font-semibold">
+                {surahNamesJoined}
               </span>
-            )}
-            <span>
-              {t.labels.page} {pageData.page} / 604
-            </span>
+            </div>
+            <div className="flex items-center gap-1.5 tabular-nums">
+              {(pageData.source === 'indexeddb' || pageData.source === 'bundled') && (
+                <span className="text-[11px] font-medium text-[#149964] dark:text-[#55e6a5]">
+                  {t.labels.cachedSource} ·
+                </span>
+              )}
+              <span>{t.labels.page} {pageData.page} / 604</span>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Focused Verse scope indicator */}
         {focusedAyahNumber !== null && (
-          <div className="mb-4 flex items-center justify-between gap-3 px-3.5 py-2 rounded-lg bg-[#0e4d3a]/8 dark:bg-[#2ea880]/15 border border-[#0e4d3a]/20 text-xs sm:text-sm">
-            <span className="font-medium text-[#0e4d3a] dark:text-[#66d9b3]">
+          <div className="mb-3 flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-[#55e6a5]/14 border border-[#55e6a5]/40 text-xs sm:text-sm">
+            <span className="font-medium text-[#0c6b43] dark:text-[#55e6a5]">
               {t.labels.selectedVerseScope}:{' '}
               {pageData.ayahs.find((a) => a.number === focusedAyahNumber)?.numberInSurah ??
                 focusedAyahNumber}
@@ -380,7 +425,7 @@ export function MushafStage({
             <button
               type="button"
               onClick={() => onFocusAyah(null)}
-              className="font-semibold text-[#0e4d3a] dark:text-[#66d9b3] hover:underline cursor-pointer"
+              className="font-semibold text-[#0c6b43] dark:text-[#55e6a5] hover:underline cursor-pointer"
             >
               {t.actions.fullPageScope}
             </button>
@@ -389,19 +434,19 @@ export function MushafStage({
 
         {/* Inline Selected Word Inspection Strip */}
         {selectedDetail && (
-          <div className="mb-5 p-3.5 rounded-lg border border-[#d6ddd5] dark:border-[#2a4239] bg-white/95 dark:bg-[#0f1b17] flex flex-wrap items-center justify-between gap-4">
+          <div className="mb-4 p-3 rounded-2xl border border-[#e5e7eb] dark:border-[#303030] bg-[#f7f7f8] dark:bg-[#232323] flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4 min-w-0">
               <div>
-                <div className="text-[11px] font-medium text-[#5d6f69] dark:text-[#8ea39b]">
+                <div className="text-[11px] font-medium text-[#6b7280] dark:text-[#a0a0a0]">
                   {t.labels.expected} · {t.labels.ayah} {selectedDetail.ayah.numberInSurah}
                 </div>
-                <div dir="rtl" className="font-quran text-2xl text-[#14211d] dark:text-[#ebf0ed] leading-relaxed">
+                <div dir="rtl" className="font-quran text-2xl text-[#141414] dark:text-[#f2f2f2] leading-relaxed">
                   {selectedDetail.word.text}
                 </div>
               </div>
 
               {selectedDetail.alignment && (
-                <div className="ps-4 border-s border-[#dfe4de] dark:border-[#233831]">
+                <div className="ps-4 border-s border-[#e5e7eb] dark:border-[#2e2e2e]">
                   <div className="text-[11px] font-medium flex items-center gap-1">
                     {selectedDetail.alignment.status === 'correct' && (
                       <span className="text-[#059669] dark:text-[#34d399] inline-flex items-center gap-1">
@@ -435,7 +480,7 @@ export function MushafStage({
                   <button
                     type="button"
                     onClick={() => onRevealWord(selectedDetail.word.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#d5dcd4] dark:border-[#284239] text-xs font-medium text-[#1c2f29] dark:text-[#e1ebe6] hover:bg-[#edf1ec] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#e0e2e5] dark:border-[#363636] text-xs font-medium text-[#1f1f1f] dark:text-[#e5e5e5] hover:bg-[#f1f2f4] cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
                   </button>
@@ -445,7 +490,7 @@ export function MushafStage({
                 type="button"
                 disabled={isSpeakingTts}
                 onClick={() => onSpeakWord(selectedDetail.word.text)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0e4d3a] dark:bg-[#2ea880] text-white dark:text-[#081310] text-xs font-medium hover:bg-[#12614a] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#55e6a5] text-[#092117] text-xs font-semibold hover:bg-[#45d896] disabled:opacity-60 cursor-pointer whitespace-nowrap"
               >
                 <Volume2 className="w-3.5 h-3.5" />
                 <span>{t.actions.hearWord}</span>
@@ -454,8 +499,71 @@ export function MushafStage({
           </div>
         )}
 
-        {/* MEDINA MUSHAF (1405) & ADAPTIVE TEXT VIEWS */}
-        {(viewMode === 'medina' || viewMode === 'adaptive') && (
+        {/* AUTHENTIC IMAGE-FREE 15-LINE MEDINA MUSHAF (1405H) via quran-madina-html */}
+        {viewMode === 'medina' && !qmhFailed && (
+          <div className={`relative ${immersionMode ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : ''}`}>
+            <MadinaHtmlRenderer
+              page={pageData.page}
+              pageData={pageData}
+              isDark={isDark}
+              fitToContainer={immersionMode}
+              tajweedColors={tajweedColors}
+              highlightMistakeHistory={highlightMistakeHistory}
+              highlightSimilarPhrases={highlightSimilarPhrases}
+              savedMistakes={savedMistakes}
+              practiceMode={practiceMode}
+              hideMode={hideMode}
+              revealedWordIds={revealedWordIds}
+              onRevealWord={onRevealWord}
+              result={result}
+              selectedWordId={selectedWordId}
+              onSelectWord={onSelectWord}
+              focusedAyahNumber={focusedAyahNumber}
+              onReadyFailed={() => setQmhFailed(true)}
+            />
+
+            {isLinesHiddenActive && (
+              <div className="mt-3 flex justify-center">
+                <span className="px-4 py-2 rounded-xl bg-[#1f1f1f] dark:bg-[#2b2b2b] text-white text-xs sm:text-sm font-medium shadow-lg">
+                  {t.hideModes.linesActiveToast}
+                </span>
+              </div>
+            )}
+
+            {/* Global On-Demand Translation Block when user explicitly toggles Translation ON */}
+            {showTranslation && language !== 'ar' && (
+              <div className="mt-5 pt-4 border-t border-[#e5e7eb] dark:border-[#2a2a2a] space-y-3">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#52525b] dark:text-[#a1a1aa]">
+                  <span>{t.actions.showTranslation}</span>
+                  <button
+                    type="button"
+                    onClick={onToggleTranslation}
+                    className="text-[#149964] dark:text-[#55e6a5] hover:underline cursor-pointer"
+                  >
+                    {t.actions.hideTranslation}
+                  </button>
+                </div>
+                <div className="space-y-2.5 max-h-[260px] overflow-y-auto quiet-scroll pe-1">
+                  {pageData.ayahs.map((ayah) => (
+                    <p
+                      key={`tr-m-${ayah.number}`}
+                      dir={language === 'ug' ? 'rtl' : 'ltr'}
+                      className="text-sm leading-relaxed text-[#27272a] dark:text-[#d4d4d8]"
+                    >
+                      <span className="font-semibold tabular-nums text-[#149964] dark:text-[#55e6a5] me-2">
+                        ({ayah.numberInSurah})
+                      </span>
+                      {ayah.translation || '—'}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ADAPTIVE FLOWING TEXT VIEW (or fallback if quran-madina-html cannot load) */}
+        {(viewMode === 'adaptive' || (viewMode === 'medina' && qmhFailed)) && (
           <div
             className={`relative ${
               isLinesHiddenActive
@@ -466,7 +574,7 @@ export function MushafStage({
               isLinesHiddenActive
                 ? {
                     backgroundImage:
-                      'repeating-linear-gradient(to bottom, transparent, transparent calc(2.45em - 1px), rgba(154, 123, 59, 0.22) calc(2.45em - 1px), rgba(154, 123, 59, 0.22) 2.45em)',
+                      'repeating-linear-gradient(to bottom, transparent, transparent calc(2.45em - 1px), rgba(140, 140, 140, 0.22) calc(2.45em - 1px), rgba(140, 140, 140, 0.22) 2.45em)',
                     fontSize: `${fontSize}px`,
                   }
                 : undefined
@@ -474,7 +582,7 @@ export function MushafStage({
           >
             <div
               dir="rtl"
-              className={`font-quran leading-[2.45] text-[#14211d] dark:text-[#ebf0ed] ${
+              className={`font-quran leading-[2.45] text-[#111111] dark:text-[#f2f2f2] ${
                 viewMode === 'medina' ? 'text-justify [text-align-last:center]' : 'text-right'
               }`}
               style={{ fontSize: `${fontSize}px` }}
@@ -506,7 +614,7 @@ export function MushafStage({
                         {ayah.hasBismillah && (
                           <div
                             dir="rtl"
-                            className="text-center font-quran my-2 leading-[1.95] text-[#0e3f30] dark:text-[#e6f2ec]"
+                            className="text-center font-quran my-1.5 leading-[1.95] text-[#111111] dark:text-[#f2f2f2]"
                             style={{ fontSize: `${Math.max(22, fontSize - 2)}px` }}
                           >
                             {t.labels.bismillah}
@@ -541,7 +649,7 @@ export function MushafStage({
 
             {isLinesHiddenActive && (
               <div className="mt-4 flex justify-center">
-                <span className="px-3.5 py-1.5 rounded-lg bg-[#14211d] dark:bg-[#ebf0ed] text-white dark:text-[#0c1412] text-xs font-medium">
+                <span className="px-4 py-2 rounded-xl bg-[#1f1f1f] dark:bg-[#2b2b2b] text-white text-xs sm:text-sm font-medium shadow-lg">
                   {t.hideModes.linesActiveToast}
                 </span>
               </div>
@@ -549,13 +657,13 @@ export function MushafStage({
 
             {/* Global On-Demand Translation Block when user explicitly toggles Translation ON in Medina view */}
             {showTranslation && language !== 'ar' && (
-              <div className="mt-6 pt-5 border-t border-[#d8d5c9] dark:border-[#243931] space-y-3">
-                <div className="flex items-center justify-between text-xs font-semibold text-[#556761] dark:text-[#9cb1a9]">
+              <div className="mt-5 pt-4 border-t border-[#e5e7eb] dark:border-[#2a2a2a] space-y-3">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#52525b] dark:text-[#a1a1aa]">
                   <span>{t.actions.showTranslation}</span>
                   <button
                     type="button"
                     onClick={onToggleTranslation}
-                    className="text-[#0e4d3a] dark:text-[#4bc29a] hover:underline cursor-pointer"
+                    className="text-[#149964] dark:text-[#55e6a5] hover:underline cursor-pointer"
                   >
                     {t.actions.hideTranslation}
                   </button>
@@ -565,9 +673,9 @@ export function MushafStage({
                     <p
                       key={`tr-${ayah.number}`}
                       dir={language === 'ug' ? 'rtl' : 'ltr'}
-                      className="text-sm leading-relaxed text-[#3a4d46] dark:text-[#b6c9c2]"
+                      className="text-sm leading-relaxed text-[#27272a] dark:text-[#d4d4d8]"
                     >
-                      <span className="font-semibold tabular-nums text-[#8a6b28] dark:text-[#d6b66f] me-2">
+                      <span className="font-semibold tabular-nums text-[#149964] dark:text-[#55e6a5] me-2">
                         ({ayah.numberInSurah})
                       </span>
                       {ayah.translation || '—'}
@@ -581,7 +689,7 @@ export function MushafStage({
 
         {/* VERSE-BY-VERSE VIEW (Translation is strictly ON-DEMAND per verse or globally) */}
         {viewMode === 'ayah' && (
-          <div className="divide-y divide-[#e3e8e2] dark:divide-[#20342d]">
+          <div className="divide-y divide-[#e5e7eb] dark:divide-[#2c2c2c]">
             {pageData.ayahs.map((ayah, idx) => {
               const showSurahHeader =
                 idx === 0
@@ -608,7 +716,7 @@ export function MushafStage({
                       {ayah.hasBismillah && (
                         <div
                           dir="rtl"
-                          className="text-center font-quran my-1.5 text-[#0e3f30] dark:text-[#e6f2ec]"
+                          className="text-center font-quran my-1.5 text-[#111111] dark:text-[#f2f2f2]"
                           style={{ fontSize: `${Math.max(22, fontSize - 4)}px` }}
                         >
                           {t.labels.bismillah}
@@ -620,14 +728,14 @@ export function MushafStage({
                   <div
                     className={`rounded-lg p-3 transition-colors ${
                       isFocused
-                        ? 'bg-[#0e4d3a]/6 dark:bg-[#2ea880]/10 ring-1 ring-[#0e4d3a]/30'
+                        ? 'bg-[#26c485]/6 dark:bg-[#55e6a5]/10 ring-1 ring-[#26c485]/30'
                         : isPlaying
                           ? 'bg-[#9a7b3b]/8 dark:bg-[#d6b66f]/10'
                           : ''
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                      <span className="text-xs font-semibold tabular-nums text-[#5a6d66] dark:text-[#96aaa3]">
+                      <span className="text-xs font-semibold tabular-nums text-[#6b7280] dark:text-[#a1a1aa]">
                         {getSurahLocalizedName(ayah.surahNumber, language, ayah.surahEnglishName)} ·{' '}
                         {t.labels.ayah} {ayah.numberInSurah}
                       </span>
@@ -639,8 +747,8 @@ export function MushafStage({
                             onClick={() => toggleVerseTranslation(ayah.number)}
                             className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
                               isTrVisible
-                                ? 'bg-[#0e4d3a]/10 text-[#0e4d3a] dark:bg-[#2ea880]/15 dark:text-[#5ad2aa]'
-                                : 'text-[#556761] dark:text-[#98aca5] hover:bg-[#e8ede7] dark:hover:bg-[#1e312a]'
+                                ? 'bg-[#26c485]/10 text-[#128c5c] dark:text-[#55e6a5] dark:bg-[#55e6a5]/15 dark:text-[#55e6a5]'
+                                : 'text-[#6b7280] dark:text-[#a1a1aa] hover:bg-[#eceef0] dark:hover:bg-[#2b2b2b]'
                             }`}
                           >
                             <Languages className="w-3.5 h-3.5" />
@@ -655,7 +763,7 @@ export function MushafStage({
                           className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
                             isPlaying
                               ? 'bg-[#9a7b3b] text-white'
-                              : 'text-[#42544e] dark:text-[#a6bab3] hover:bg-[#e8ede7] dark:hover:bg-[#1e312a]'
+                              : 'text-[#4b5563] dark:text-[#a3a3a3] hover:bg-[#eceef0] dark:hover:bg-[#2b2b2b]'
                           }`}
                         >
                           {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -668,8 +776,8 @@ export function MushafStage({
                           onClick={() => onFocusAyah(isFocused ? null : ayah.number)}
                           className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
                             isFocused
-                              ? 'bg-[#0e4d3a] dark:bg-[#2ea880] text-white dark:text-[#081310]'
-                              : 'text-[#0e4d3a] dark:text-[#4bc29a] hover:bg-[#0e4d3a]/10'
+                              ? 'bg-[#55e6a5] dark:bg-[#55e6a5] text-[#092117] dark:text-[#092117]'
+                              : 'text-[#128c5c] dark:text-[#55e6a5] hover:bg-[#26c485]/10'
                           }`}
                         >
                           <Mic className="w-3.5 h-3.5" />
@@ -703,7 +811,7 @@ export function MushafStage({
                     {isTrVisible && language !== 'ar' && ayah.translation && (
                       <p
                         dir={language === 'ug' ? 'rtl' : 'ltr'}
-                        className={`mt-3 text-sm leading-relaxed text-[#465952] dark:text-[#b1c5be] ${
+                        className={`mt-3 text-sm leading-relaxed text-[#4b5563] dark:text-[#c4c4c8] ${
                           language === 'ug' ? 'text-right' : 'text-left'
                         }`}
                       >
@@ -741,7 +849,7 @@ export function MushafStage({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between text-xs text-[#5d6f69] dark:text-[#8ea39b] mb-2">
+                  <div className="flex items-center justify-between text-xs text-[#6b7280] dark:text-[#9ca3af] mb-2">
                     <span className="font-medium tabular-nums">
                       {getSurahLocalizedName(ayah.surahNumber, language, ayah.surahEnglishName)} ·{' '}
                       {t.labels.ayah} {ayah.numberInSurah}
@@ -750,7 +858,7 @@ export function MushafStage({
                       type="button"
                       onClick={() => onSpeakWord(ayah.text)}
                       disabled={isSpeakingTts}
-                      className="inline-flex items-center gap-1 text-[#0e4d3a] dark:text-[#4bc29a] hover:underline cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 text-[#128c5c] dark:text-[#55e6a5] hover:underline cursor-pointer disabled:opacity-50"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
                       <span>{t.actions.playAyah}</span>
@@ -776,8 +884,8 @@ export function MushafStage({
                             : status === 'skipped'
                               ? 'border-dashed border-[#d97706] bg-[#d97706]/10'
                               : isSelected
-                                ? 'border-[#0e4d3a] bg-[#0e4d3a]/8'
-                                : 'border-[#dfe4de] dark:border-[#22362f] bg-white dark:bg-[#101c18]';
+                                ? 'border-[#26c485] bg-[#26c485]/8'
+                                : 'border-[#e5e7eb] dark:border-[#2e2e2e] bg-white dark:bg-[#202020]';
 
                       return (
                         <button
@@ -792,24 +900,24 @@ export function MushafStage({
                           <span
                             className={`font-quran leading-relaxed ${
                               !shouldHide && tajweedColors && !status
-                                ? getWholeWordTajweedClass(word.text, true) || 'text-[#14211d] dark:text-[#ebf0ed]'
-                                : 'text-[#14211d] dark:text-[#ebf0ed]'
+                                ? getWholeWordTajweedClass(word.text, true) || 'text-[#141414] dark:text-[#f2f2f2]'
+                                : 'text-[#141414] dark:text-[#f2f2f2]'
                             }`}
                             style={{ fontSize: `${Math.max(22, Math.min(34, fontSize - 2))}px` }}
                           >
                             {shouldHide && hideMode === 'blur' ? (
                               <span className="blur-[6px] select-none">{word.text}</span>
                             ) : shouldHide && (hideMode === 'blocks' || hideMode === 'lines') ? (
-                              <span className="inline-block w-14 h-6 rounded bg-[#e5e3de] dark:bg-[#263832]" />
+                              <span className="inline-block w-14 h-6 rounded bg-[#e5e3de] dark:bg-[#2e2e2e]" />
                             ) : shouldHide && hideMode === 'first-letter' ? (
-                              <span className="text-[#5c6f68] dark:text-[#9cb2aa]">
+                              <span className="text-[#6b7280] dark:text-[#9cb2aa]">
                                 {getFirstLetterHint(word.text)}
                               </span>
                             ) : (
                               word.text
                             )}
                           </span>
-                          <span className="mt-1 text-[11px] tabular-nums text-[#677973] dark:text-[#8ea39b]">
+                          <span className="mt-1 text-[11px] tabular-nums text-[#6b7280] dark:text-[#9ca3af]">
                             #{word.wordIndex + 1}
                           </span>
                         </button>
@@ -824,7 +932,7 @@ export function MushafStage({
 
         {/* Mutashabihat (Similar Verses) cross-reference hints when present on this page */}
         {pageMutashabihat.length > 0 && (
-          <div className="mt-6 pt-4 border-t border-[#e4e2d8] dark:border-[#243931] space-y-2">
+          <div className="mt-6 pt-4 border-t border-[#e5e7eb] dark:border-[#2e2e2e] space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[#7a6128] dark:text-[#d6b66f]">
               <BookOpenCheck className="w-3.5 h-3.5" />
               <span>{t.labels.mutashabihatTitle}</span>
@@ -842,9 +950,9 @@ export function MushafStage({
                 return (
                   <div
                     key={`mut-${ayah.number}`}
-                    className="text-xs text-[#556761] dark:text-[#9cb1a9] leading-relaxed"
+                    className="text-xs text-[#6b7280] dark:text-[#a1a1aa] leading-relaxed"
                   >
-                    <span className="font-semibold tabular-nums text-[#14211d] dark:text-[#e6efe9] me-1.5">
+                    <span className="font-semibold tabular-nums text-[#141414] dark:text-[#f2f2f2] me-1.5">
                       {ayah.surahNumber}:{ayah.numberInSurah}
                     </span>
                     {note}
@@ -856,36 +964,36 @@ export function MushafStage({
         )}
       </div>
 
-      {/* Bottom Color Feedback Legend & Tajweed Key (matches Screenshot 10) */}
-      <div className="mt-4 pt-3 border-t border-[#d8d5c9] dark:border-[#243931] space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#556761] dark:text-[#98aca5]">
+      {/* Bottom Color Feedback Legend & Tajweed Key */}
+      <div className="mt-4 pt-2.5 border-t border-[#ececec] dark:border-[#2a2a2a] space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#6b7280] dark:text-[#9ca3af]">
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#dc2626]" aria-hidden="true" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#ef4444]" aria-hidden="true" />
               {t.labels.wrong}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#d97706]" aria-hidden="true" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#eab308]" aria-hidden="true" />
               {t.labels.legendUncertain}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#7c3aed]" aria-hidden="true" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#8b5cf6]" aria-hidden="true" />
               {t.labels.legendUnclear}
             </span>
           </div>
 
-          <span className="tabular-nums font-semibold text-[#8f7132] dark:text-[#d6b66f]">
+          <span className="tabular-nums font-semibold text-[#111111] dark:text-[#e5e5e5]">
             {pageData.page}
           </span>
         </div>
 
         {tajweedColors && (viewMode === 'medina' || viewMode === 'adaptive' || viewMode === 'ayah') && (
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#647670] dark:text-[#8ea39b]">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#6b7280] dark:text-[#9ca3af]">
             <span className="font-medium">{t.labels.tajweedLegendTitle}:</span>
             <span className="text-[#0284c7] dark:text-[#38bdf8]">● {t.labels.qalqalah}</span>
-            <span className="text-[#15803d] dark:text-[#4ade80]">● {t.labels.ghunnah}</span>
-            <span className="text-[#c2410c] dark:text-[#fb923c]">● {t.labels.madd}</span>
-            <span className="text-[#78716c] dark:text-[#9cb1a9]">● {t.labels.silent}</span>
+            <span className="text-[#16a34a] dark:text-[#4ade80]">● {t.labels.ghunnah}</span>
+            <span className="text-[#ea580c] dark:text-[#fb923c]">● {t.labels.madd}</span>
+            <span className="text-[#71717a] dark:text-[#a1a1aa]">● {t.labels.silent}</span>
           </div>
         )}
       </div>

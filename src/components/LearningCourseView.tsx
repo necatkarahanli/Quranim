@@ -17,10 +17,9 @@ import {
   RotateCcw,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Square,
   Volume2,
-  Wifi,
-  WifiOff,
   X,
 } from 'lucide-react';
 import { getSurahLocalizedName, toArabicDigits } from '../data/quranIndex';
@@ -155,6 +154,7 @@ export function LearningCourseView({
   const [statusError, setStatusError] = useState<string | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualText, setManualText] = useState('');
+  const [courseOptionsOpen, setCourseOptionsOpen] = useState(false);
 
   // Shared mic state for HafizExamPanel
   const [examRecording, setExamRecording] = useState(false);
@@ -175,6 +175,12 @@ export function LearningCourseView({
   const rafRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const customOnTranscriptRef = useRef<((text: string) => void) | null>(null);
+  const activeIndexRef = useRef(0);
+  const liveAdvanceGuardRef = useRef<string | null>(null);
+  const liveAdvanceTimerRef = useRef<number | null>(null);
+  const evaluateAyahRef = useRef<
+    (ayahIdx: number, transcript: string, engine: 'gemini' | 'offline-speech' | 'manual') => void
+  >(() => {});
 
   const ayahs = pageData?.ayahs ?? [];
   const activeAyah = ayahs[activeIndex] ?? null;
@@ -184,11 +190,19 @@ export function LearningCourseView({
     setPageInput(String(currentPage));
   }, [currentPage]);
 
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
+
   const stopAllMedia = useCallback(() => {
     runIdRef.current += 1;
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
+    }
+    if (liveAdvanceTimerRef.current !== null) {
+      window.clearTimeout(liveAdvanceTimerRef.current);
+      liveAdvanceTimerRef.current = null;
     }
     stopOfflineSpeech();
     if (audioElRef.current) {
@@ -385,24 +399,30 @@ export function LearningCourseView({
     }
   };
 
-  // Start mic to capture user imitation (Gemini online or Web Speech live offline)
+  // Start mic to capture user imitation (prefers live on-device Arabic speech for instant square-box progress + auto-advance!)
   const startMicCapture = useCallback(
     async (
       onFinalTranscript: (text: string, engine: 'gemini' | 'offline-speech') => void,
       mode: 'course' | 'exam' = 'course',
     ) => {
       setStatusError(null);
-      const useOffline = !isOnline || settings.recognitionEngine === 'offline';
+      const speechSupported = isOfflineSpeechSupported();
+      const useOffline =
+        (mode === 'course' && speechSupported) ||
+        !isOnline ||
+        settings.recognitionEngine === 'offline';
 
       if (useOffline) {
-        if (!isOfflineSpeechSupported()) {
+        if (!speechSupported) {
           setStatusError(t.errors.offlineSpeechUnsupported);
           if (mode === 'course') setPhase('ready');
           return;
         }
         offlineTextRef.current = '';
+        liveAdvanceGuardRef.current = null;
         if (mode === 'course') {
           setLiveTranscript('');
+          setLastResult(null);
           setPhase('listening');
         } else {
           setExamTranscript('');
@@ -420,8 +440,52 @@ export function LearningCourseView({
         const handle = startOfflineArabicSpeech({
           onTranscript: (txt) => {
             offlineTextRef.current = txt;
-            if (mode === 'course') setLiveTranscript(txt);
-            else setExamTranscript(txt);
+            if (mode !== 'course') {
+              setExamTranscript(txt);
+              return;
+            }
+            setLiveTranscript(txt);
+
+            // Real-time word-by-word box evaluation AS the user speaks!
+            if (pageData) {
+              const targetIdx = activeIndexRef.current;
+              const targetAyah = pageData.ayahs[targetIdx];
+              if (targetAyah && txt.trim()) {
+                const liveAligned: RecitationResult = {
+                  ...alignRecitation(pageData.page, [targetAyah], txt.trim(), targetAyah.number),
+                  engineUsed: 'offline-speech',
+                };
+                setLastResult(liveAligned);
+
+                // Instant auto-advance the moment the ayah is read accurately!
+                const allCorrect =
+                  liveAligned.totalExpected > 0 &&
+                  liveAligned.correctCount >= liveAligned.totalExpected;
+                const meetsScore = liveAligned.accuracy >= settings.imitationPassScore;
+                const guardKey = `${pageData.page}:${targetIdx}`;
+
+                if (
+                  (allCorrect || meetsScore) &&
+                  liveAdvanceGuardRef.current !== guardKey
+                ) {
+                  liveAdvanceGuardRef.current = guardKey;
+                  const finalSnapshot = txt.trim();
+                  if (liveAdvanceTimerRef.current !== null) {
+                    window.clearTimeout(liveAdvanceTimerRef.current);
+                  }
+                  liveAdvanceTimerRef.current = window.setTimeout(() => {
+                    liveAdvanceTimerRef.current = null;
+                    if (offlineSpeechRef.current) {
+                      const activeHandle = offlineSpeechRef.current;
+                      offlineSpeechRef.current = null;
+                      activeHandle.stop(true);
+                    }
+                    cleanupVisualizer();
+                    evaluateAyahRef.current(targetIdx, finalSnapshot, 'offline-speech');
+                  }, 380);
+                }
+              }
+            }
           },
           onError: (code) => {
             cleanupVisualizer();
@@ -432,6 +496,9 @@ export function LearningCourseView({
           onEnd: () => {
             cleanupVisualizer();
             if (mode === 'exam') setExamRecording(false);
+            if (mode === 'course' && liveAdvanceGuardRef.current === `${pageData?.page}:${activeIndexRef.current}`) {
+              return;
+            }
             const finalTxt = offlineTextRef.current.trim();
             if (finalTxt) {
               onFinalTranscript(finalTxt, 'offline-speech');
@@ -560,6 +627,8 @@ export function LearningCourseView({
       currentPage,
       isOnline,
       language,
+      pageData,
+      settings.imitationPassScore,
       settings.recognitionEngine,
       t.errors.micDenied,
       t.errors.micUnsupported,
@@ -616,14 +685,18 @@ export function LearningCourseView({
         }
 
         setPhase('passed');
-        if (settings.imitationAutoAdvance && activeRef.current) {
+        if (settings.imitationAutoAdvance) {
           timerRef.current = window.setTimeout(() => {
-            if (!activeRef.current) return;
             setActiveIndex(nextIdx);
             setLastResult(null);
             setLiveTranscript('');
-            teachAndListenRef.current(nextIdx);
-          }, 1400);
+            liveAdvanceGuardRef.current = null;
+            if (activeRef.current) {
+              teachAndListenRef.current(nextIdx);
+            } else {
+              setPhase('ready');
+            }
+          }, 700);
         } else {
           setActiveIndex(nextIdx);
         }
@@ -698,6 +771,10 @@ export function LearningCourseView({
       stopAllMedia,
     ],
   );
+
+  useEffect(() => {
+    evaluateAyahRef.current = evaluateAyahImitation;
+  }, [evaluateAyahImitation]);
 
   useEffect(() => {
     teachAndListenRef.current = (idx: number) => {
@@ -785,704 +862,689 @@ export function LearningCourseView({
           ? 'border-[#dc2626]/45 bg-[#dc2626]/8 text-[#991b1b] dark:text-[#fca5a5]'
           : phase === 'teaching'
             ? 'border-[#9a7b3b]/45 bg-[#9a7b3b]/10 text-[#6e551e] dark:text-[#e6cb86]'
-            : 'border-[#dfe4de] dark:border-[#243931] bg-[#f4f6f3] dark:bg-[#0e1815] text-[#2d4039] dark:text-[#cbdcd6]';
+            : 'border-[#e5e7eb] dark:border-[#2e2e2e] bg-[#f5f6f7] dark:bg-[#1e1e1e] text-[#374151] dark:text-[#d4d4d8]';
 
   const progressPct =
     ayahs.length > 0 ? Math.round((masteredIndices.size / ayahs.length) * 100) : 0;
 
+  // Find the next active word index while user is reciting so we highlight it with a mint box
+  const activeWordIdx = useMemo(() => {
+    if (!activeAyah) return 0;
+    if (!lastResult) return 0;
+    let lastMatched = -1;
+    activeAyah.words.forEach((w, idx) => {
+      const al = alignmentByWordId.get(w.id);
+      if (al && al.status !== 'pending') lastMatched = idx;
+    });
+    return Math.min(activeAyah.words.length - 1, lastMatched + 1);
+  }, [activeAyah, alignmentByWordId, lastResult]);
+
+  const showSurahHeaderOnActive =
+    Boolean(activeAyah) &&
+    (activeIndex === 0
+      ? activeAyah!.numberInSurah === 1
+      : activeAyah!.surahNumber !== ayahs[activeIndex - 1]?.surahNumber);
+
+  const shouldMaskActive =
+    hideDuringImitate && (phase === 'ready' || phase === 'listening');
+
+  const isTaklit = subTab === 'taklit';
+
   return (
-    <section className="space-y-4">
-      {/* Studio Header + 3-Tab Switcher */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-[#dfe4de] dark:border-[#1f332c] pb-3.5">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#0e4d3a] dark:bg-[#2ea880] text-white dark:text-[#081310] flex items-center justify-center shrink-0">
-            <GraduationCap className="w-5 h-5" />
+    <section
+      className={
+        isTaklit
+          ? 'h-[calc(100dvh-124px)] min-h-[440px] flex flex-col gap-2 overflow-hidden'
+          : 'space-y-4'
+      }
+    >
+      {/* Ultra-compact Single-Line Header + 3-Tab Switcher */}
+      <div className="shrink-0 flex items-center justify-between gap-2 pb-1.5 border-b border-[#e5e7eb] dark:border-[#2a2a2a]">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-7 h-7 rounded-lg bg-[#55e6a5] text-[#092117] flex items-center justify-center shrink-0">
+            <GraduationCap className="w-4 h-4" />
           </div>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[#14211d] dark:text-[#ebf0ed]">
-              {t.courseView.title}
-            </h1>
-            <p className="mt-1 text-sm text-[#556761] dark:text-[#98aca5]">
-              {t.courseView.subtitle}
-            </p>
+          <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#eceef0] dark:bg-[#262626]">
+            {(
+              [
+                { id: 'taklit', label: t.courseView.tabTaklit },
+                { id: 'exam', label: t.courseView.tabExam },
+                { id: 'plan', label: t.courseView.tabPlan },
+              ] as { id: CourseSubTab; label: string }[]
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  stopAllMedia();
+                  activeRef.current = false;
+                  setSessionActive(false);
+                  setCourseOptionsOpen(false);
+                  setSubTab(tab.id);
+                }}
+                className={`px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  subTab === tab.id
+                    ? 'bg-white dark:bg-[#323232] text-[#128c5c] dark:text-[#55e6a5] shadow-xs'
+                    : 'text-[#52525b] dark:text-[#a1a1aa]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#e6ebe5] dark:bg-[#162621] self-start md:self-auto">
-          {(
-            [
-              { id: 'taklit', label: t.courseView.tabTaklit },
-              { id: 'exam', label: t.courseView.tabExam },
-              { id: 'plan', label: t.courseView.tabPlan },
-            ] as { id: CourseSubTab; label: string }[]
-          ).map((tab) => (
+        {isTaklit && (
+          <div className="flex items-center gap-1 shrink-0">
             <button
-              key={tab.id}
               type="button"
-              onClick={() => {
-                stopAllMedia();
-                activeRef.current = false;
-                setSessionActive(false);
-                setSubTab(tab.id);
-              }}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                subTab === tab.id
-                  ? 'bg-white dark:bg-[#233a32] text-[#0e4d3a] dark:text-[#ebf0ed] shadow-xs'
-                  : 'text-[#4e6059] dark:text-[#96aaa3]'
+              disabled={currentPage <= 1}
+              onClick={() => onGoToPage(currentPage - 1)}
+              className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#1f1f1f] disabled:opacity-35 cursor-pointer"
+            >
+              {isRtl ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+            </button>
+            <form onSubmit={handlePageJumpSubmit} className="flex items-center">
+              <input
+                type="number"
+                min={1}
+                max={604}
+                value={pageInput}
+                onChange={(e) => setPageInput(e.target.value)}
+                aria-label={t.labels.page}
+                className="w-11 h-7 text-center text-[11.5px] font-semibold tabular-nums rounded-md border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#1f1f1f]"
+              />
+            </form>
+            <button
+              type="button"
+              disabled={currentPage >= 604}
+              onClick={() => onGoToPage(currentPage + 1)}
+              className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#1f1f1f] disabled:opacity-35 cursor-pointer"
+            >
+              {isRtl ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
+            {language !== 'ar' && (
+              <button
+                type="button"
+                onClick={() => setShowTranslation((v) => !v)}
+                aria-label={showTranslation ? t.actions.hideTranslation : t.actions.showTranslation}
+                className={`w-7 h-7 inline-flex items-center justify-center rounded-md border cursor-pointer ${
+                  showTranslation
+                    ? 'border-[#26c485] bg-[#55e6a5]/20 text-[#0b6944] dark:text-[#55e6a5]'
+                    : 'border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#1f1f1f] text-[#52525b] dark:text-[#a1a1aa]'
+                }`}
+              >
+                <Languages className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setCourseOptionsOpen((o) => !o)}
+              aria-label={t.actions.settings}
+              className={`w-7 h-7 inline-flex items-center justify-center rounded-md border cursor-pointer ${
+                courseOptionsOpen
+                  ? 'border-[#26c485] bg-[#55e6a5]/20 text-[#0b6944] dark:text-[#55e6a5]'
+                  : 'border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#1f1f1f] text-[#52525b] dark:text-[#a1a1aa]'
               }`}
             >
-              {tab.label}
+              <SlidersHorizontal className="w-3.5 h-3.5" />
             </button>
-          ))}
-        </div>
+          </div>
+        )}
       </div>
 
-      {/* TAB 1: TAKLIT KURSU ON MEDINA MUSHAF (1405) */}
-      {subTab === 'taklit' && (
-        <div className="space-y-5">
-          {/* Compact Page Picker + Engine Status Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={currentPage <= 1}
-                onClick={() => onGoToPage(currentPage - 1)}
-                className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#13201c] disabled:opacity-40 cursor-pointer"
-              >
-                {isRtl ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-              </button>
-              <form onSubmit={handlePageJumpSubmit} className="flex items-center gap-1.5">
-                <input
-                  type="number"
-                  min={1}
-                  max={604}
-                  value={pageInput}
-                  onChange={(e) => setPageInput(e.target.value)}
-                  className="w-16 h-10 text-center text-sm font-semibold tabular-nums rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#13201c]"
-                />
-                <span className="text-xs text-[#5d6f69] dark:text-[#8ea39b] tabular-nums">
-                  / 604
-                </span>
-              </form>
-              <button
-                type="button"
-                disabled={currentPage >= 604}
-                onClick={() => onGoToPage(currentPage + 1)}
-                className="w-10 h-10 inline-flex items-center justify-center rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#13201c] disabled:opacity-40 cursor-pointer"
-              >
-                {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-              </button>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {language !== 'ar' && (
-                <button
-                  type="button"
-                  onClick={() => setShowTranslation((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium cursor-pointer ${
-                    showTranslation
-                      ? 'border-[#0e4d3a] bg-[#0e4d3a]/10 text-[#0e4d3a] dark:text-[#5ad2aa]'
-                      : 'border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#13201c] text-[#4e6059] dark:text-[#a6bab3]'
-                  }`}
-                >
-                  <Languages className="w-3.5 h-3.5" />
-                  <span>{showTranslation ? t.actions.hideTranslation : t.actions.showTranslation}</span>
-                </button>
-              )}
-
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#556761] dark:text-[#98aca5]">
-                {isOnline ? (
-                  <>
-                    <Wifi className="w-3.5 h-3.5 text-[#059669]" />
-                    {t.labels.onlineEnhanced}
-                  </>
-                ) : (
-                  <>
-                    <WifiOff className="w-3.5 h-3.5 text-[#d97706]" />
-                    {t.labels.offlineLocal}
-                  </>
-                )}
+      {/* TAB 1: SINGLE-SCREEN TAKLIT STUDIO WITH WORD-BY-WORD SQUARE BOXES */}
+      {isTaklit && (
+        <div className="relative flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+          {/* Thin Progress Strip + Compact Ayah Jump Numbers */}
+          <div className="shrink-0 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] text-[#52525b] dark:text-[#a1a1aa] px-0.5">
+              <span className="truncate font-medium">
+                {pageData
+                  ? `${t.labels.juz} ${pageData.juz} · ${pageData.surahs
+                      .map((s) => getSurahLocalizedName(s.number, language, s.englishName))
+                      .slice(0, 2)
+                      .join(' · ')}`
+                  : ''}
+              </span>
+              <span className="tabular-nums font-semibold shrink-0">
+                {masteredIndices.size} / {ayahs.length}
               </span>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* MEDINA MUSHAF (1405) INTERACTIVE IMITATION SHEET */}
-            <div className="lg:col-span-8 mushaf-sheet mushaf-frame rounded-2xl border border-[#d6d4c9] dark:border-[#243931] p-3.5 sm:p-6">
-              {pageLoading || !pageData ? (
-                <div className="min-h-[260px] flex items-center justify-center">
-                  <Loader2 className="w-7 h-7 animate-spin text-[#0e4d3a]" />
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {/* Medina Page Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d8d5c9] dark:border-[#243931] pb-3 text-xs sm:text-sm text-[#536660] dark:text-[#9bb0a8]">
-                    <span className="font-medium tabular-nums">
-                      {t.labels.juz} {pageData.juz} ·{' '}
-                      <strong className="text-[#14211d] dark:text-[#ebf0ed]">
-                        {pageData.surahs
-                          .map((s) => getSurahLocalizedName(s.number, language, s.englishName))
-                          .join(' · ')}
-                      </strong>
-                    </span>
-                    <span className="tabular-nums font-medium">
-                      {t.courseView.progressCount}: {masteredIndices.size} / {ayahs.length}
-                    </span>
-                  </div>
-
-                  {/* Ayah Progress Bar */}
-                  <div className="h-1.5 rounded-full bg-[#e4e9e3] dark:bg-[#20352e] overflow-hidden">
-                    <div
-                      className="h-full bg-[#0e4d3a] dark:bg-[#2ea880] transition-all duration-300"
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-
-                  {/* Completed Banner */}
-                  {phase === 'completed' && (
-                    <div className="p-5 rounded-xl border border-[#059669]/40 bg-[#059669]/10 dark:bg-[#10b981]/15 space-y-3">
-                      <div className="flex items-center gap-2.5 text-[#065f46] dark:text-[#6ee7b7]">
-                        <CheckCircle2 className="w-6 h-6 shrink-0" />
-                        <div>
-                          <h2 className="text-base font-semibold">{t.courseView.completedTitle}</h2>
-                          <p className="text-xs opacity-90">{t.courseView.completedSubtitle}</p>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onOpenMushafMemorize(pageData.page)}
-                          className="px-4 py-2 rounded-lg bg-[#0e4d3a] dark:bg-[#2ea880] text-white dark:text-[#081310] text-xs font-semibold cursor-pointer"
-                        >
-                          {t.courseView.testFullPage}
-                        </button>
-                        {pageData.page < 604 && (
-                          <button
-                            type="button"
-                            onClick={() => onGoToPage(pageData.page + 1)}
-                            className="px-4 py-2 rounded-lg border border-[#0e4d3a]/40 text-[#0e4d3a] dark:text-[#5ad2aa] text-xs font-semibold cursor-pointer"
-                          >
-                            {t.courseView.nextPageCourse}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMasteredIndices(new Set());
-                            setActiveIndex(0);
-                            setPhase('idle');
-                            setLastResult(null);
-                          }}
-                          className="px-3 py-2 rounded-lg border border-[#d5dcd4] dark:border-[#284239] text-xs font-medium cursor-pointer"
-                        >
-                          {t.courseView.restartCourse}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Interactive Ayah-by-Ayah Medina Mushaf Script */}
-                  <div className="space-y-2.5">
-                    {ayahs.map((ayah, idx) => {
-                      const showHeader =
-                        idx === 0
-                          ? ayah.numberInSurah === 1
-                          : ayah.surahNumber !== ayahs[idx - 1].surahNumber;
-                      const isActive = idx === activeIndex;
-                      const isMastered = masteredIndices.has(idx);
-                      const shouldMask =
-                        isActive &&
-                        hideDuringImitate &&
-                        (phase === 'ready' || phase === 'listening');
-
-                      return (
-                        <div key={ayah.number}>
-                          {showHeader && (
-                            <div className="my-3 first:mt-0">
-                              <div className="flex items-center justify-center rounded-md border-[1.5px] border-[#1c2b26] dark:border-[#9fb3ab] bg-[#f4f2ea] dark:bg-[#192b24] px-4 py-2">
-                                <span
-                                  dir="rtl"
-                                  className="font-quran text-2xl sm:text-[26px] text-[#0e3f30] dark:text-[#e6f2ec]"
-                                >
-                                  {ayah.surahNameArabic}
-                                </span>
-                              </div>
-                              {ayah.hasBismillah && (
-                                <div
-                                  dir="rtl"
-                                  className="text-center font-quran my-1.5 text-[#0e3f30] dark:text-[#e6f2ec]"
-                                  style={{ fontSize: `${Math.max(22, (settings.quranFontSize || 30) - 2)}px` }}
-                                >
-                                  {t.labels.bismillah}
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => handleSelectAyahJump(idx)}
-                            className={`w-full text-right rounded-xl px-4 py-3 border transition-all cursor-pointer ${
-                              isActive
-                                ? phase === 'retry'
-                                  ? 'border-[#dc2626] bg-[#dc2626]/6 dark:bg-[#ef4444]/10 shadow-xs'
-                                  : 'border-[#0e4d3a] dark:border-[#2ea880] bg-[#0e4d3a]/6 dark:bg-[#2ea880]/10 shadow-xs'
-                                : isMastered
-                                  ? 'border-[#059669]/25 bg-[#059669]/4 opacity-90'
-                                  : 'border-transparent hover:border-[#d6d4c9] dark:hover:border-[#2a4239] opacity-50 hover:opacity-80'
-                            }`}
-                          >
-                            <div
-                              dir="rtl"
-                              className="font-quran leading-[2.25] text-[#14211d] dark:text-[#ebf0ed]"
-                              style={{ fontSize: `${Math.max(24, settings.quranFontSize || 30)}px` }}
-                            >
-                              {ayah.words.map((w, wi) => {
-                                const al = isActive ? alignmentByWordId.get(w.id) : undefined;
-                                let wordCls = 'inline rounded px-[2px]';
-                                if (al?.status === 'correct') {
-                                  wordCls += ' text-[#065f46] dark:text-[#6ee7b7] bg-[#059669]/12';
-                                } else if (al?.status === 'wrong') {
-                                  wordCls +=
-                                    ' text-[#991b1b] dark:text-[#fca5a5] bg-[#dc2626]/16 underline decoration-[#dc2626] decoration-2 underline-offset-[6px]';
-                                } else if (al?.status === 'skipped') {
-                                  wordCls +=
-                                    ' text-[#92400e] dark:text-[#fcd34d] bg-[#d97706]/16 underline decoration-[#d97706] decoration-dashed decoration-2 underline-offset-[6px]';
-                                } else if (settings.tajweedColors) {
-                                  wordCls += ` ${getWholeWordTajweedClass(w.text, true)}`;
-                                }
-
-                                if (shouldMask && !al) {
-                                  const wEm = Math.max(
-                                    1.6,
-                                    Math.min(4.2, w.text.replace(/[\u064B-\u065F\u0670]/g, '').length * 0.5),
-                                  );
-                                  return (
-                                    <span key={w.id}>
-                                      <span
-                                        className="inline-block h-[0.9em] mx-[2px] rounded-md bg-[#e5e3de] dark:bg-[#263832] border border-[#d6d4ce] dark:border-[#324a42] align-middle"
-                                        style={{ width: `${wEm}em` }}
-                                      />
-                                      {wi < ayah.words.length - 1 ? ' ' : ''}
-                                    </span>
-                                  );
-                                }
-
-                                return (
-                                  <span key={w.id}>
-                                    <span className={wordCls}>{w.text}</span>
-                                    {wi < ayah.words.length - 1 ? ' ' : ''}
-                                  </span>
-                                );
-                              })}
-
-                              <span
-                                dir="ltr"
-                                className={`inline-flex items-center justify-center align-middle mx-1.5 w-[1.65em] h-[1.65em] rounded-full border font-quran select-none leading-none ${
-                                  isMastered
-                                    ? 'border-[#059669] bg-[#059669] text-white'
-                                    : 'border-[#8f7132]/70 bg-[#f4f1e6] dark:bg-[#1b2d26] text-[#59441a] dark:text-[#ecd18d]'
-                                }`}
-                                style={{ fontSize: '0.56em' }}
-                              >
-                                {isMastered ? '✓' : toArabicDigits(ayah.numberInSurah)}
-                              </span>
-                            </div>
-
-                            {showTranslation && language !== 'ar' && ayah.translation && (
-                              <p
-                                dir={language === 'ug' ? 'rtl' : 'ltr'}
-                                className={`mt-2 text-xs sm:text-sm leading-relaxed text-[#465952] dark:text-[#b1c5be] ${
-                                  language === 'ug' ? 'text-right' : 'text-left'
-                                }`}
-                              >
-                                {ayah.translation}
-                              </p>
-                            )}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+            <div className="h-1 rounded-full bg-[#e5e7eb] dark:bg-[#2c2c2c] overflow-hidden">
+              <div
+                className="h-full bg-[#26c485] dark:bg-[#55e6a5] transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
             </div>
 
-            {/* RIGHT CONTROL PANEL: TEACHER → IMITATE → VERIFY */}
-            <aside className="lg:col-span-4 lg:sticky lg:top-14 space-y-3.5">
-              <div className="rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] p-5 space-y-4">
-                {/* Active Phase Banner */}
-                <div className={`p-3.5 rounded-xl border text-xs sm:text-sm font-medium leading-relaxed ${phaseTone}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span>{phaseLabel}</span>
+            {/* Horizontal 1-tap ayah index strip */}
+            {ayahs.length > 0 && (
+              <div className="flex items-center gap-1 overflow-x-auto quiet-scroll pb-0.5" dir="rtl">
+                {ayahs.map((a, idx) => {
+                  const isAct = idx === activeIndex;
+                  const isMas = masteredIndices.has(idx);
+                  return (
+                    <button
+                      key={a.number}
+                      type="button"
+                      onClick={() => handleSelectAyahJump(idx)}
+                      className={`h-6 min-w-[26px] px-1.5 rounded-md border text-[11px] font-semibold tabular-nums shrink-0 transition-colors cursor-pointer ${
+                        isAct
+                          ? 'border-[#26c485] bg-[#55e6a5] text-[#06291b]'
+                          : isMas
+                            ? 'border-[#16a34a]/45 bg-[#55e6a5]/20 text-[#065f46] dark:text-[#6ee7b7]'
+                            : 'border-[#e4e4e7] dark:border-[#323232] bg-white dark:bg-[#1f1f1f] text-[#52525b] dark:text-[#a1a1aa]'
+                      }`}
+                    >
+                      {isMas && !isAct ? '✓' : toArabicDigits(a.numberInSurah)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* CENTER STAGE: Single-Screen Medina Mushaf Card with Word-by-Word Square Boxes */}
+          <div className="flex-1 min-h-0 mushaf-sheet mushaf-frame rounded-2xl border border-[#e5e7eb] dark:border-[#2e2e2e] px-3 sm:px-5 py-2.5 flex flex-col justify-between overflow-hidden">
+            {pageLoading || !pageData || !activeAyah ? (
+              <div className="flex-1 flex items-center justify-center">
+                <Loader2 className="w-7 h-7 animate-spin text-[#128c5c] dark:text-[#55e6a5]" />
+              </div>
+            ) : phase === 'completed' ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center gap-3 p-4">
+                <CheckCircle2 className="w-10 h-10 text-[#16a34a] dark:text-[#55e6a5]" />
+                <div>
+                  <h2 className="text-lg font-semibold text-[#111111] dark:text-[#f2f2f2]">
+                    {t.courseView.completedTitle}
+                  </h2>
+                  <p className="text-xs text-[#6b7280] dark:text-[#a1a1aa] mt-0.5">
+                    {t.courseView.completedSubtitle}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenMushafMemorize(pageData.page)}
+                    className="h-9 px-4 rounded-lg bg-[#55e6a5] text-[#092117] text-xs font-semibold cursor-pointer"
+                  >
+                    {t.courseView.testFullPage}
+                  </button>
+                  {pageData.page < 604 && (
+                    <button
+                      type="button"
+                      onClick={() => onGoToPage(pageData.page + 1)}
+                      className="h-9 px-4 rounded-lg border border-[#26c485] text-[#128c5c] dark:text-[#55e6a5] text-xs font-semibold cursor-pointer"
+                    >
+                      {t.courseView.nextPageCourse}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMasteredIndices(new Set());
+                      setActiveIndex(0);
+                      setPhase('idle');
+                      setLastResult(null);
+                      setLiveTranscript('');
+                    }}
+                    className="h-9 px-3 rounded-lg border border-[#e0e2e5] dark:border-[#363636] text-xs font-medium cursor-pointer"
+                  >
+                    {t.courseView.restartCourse}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Top Status Pill inside Ayah Card */}
+                <div className="shrink-0 flex items-center justify-between gap-2">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold inline-flex items-center gap-1.5 ${phaseTone}`}
+                  >
+                    {phase === 'listening' && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444] animate-pulse" />
+                    )}
+                    {phase === 'checking' && <Loader2 className="w-3 h-3 animate-spin" />}
+                    <span className="truncate">{phaseLabel}</span>
                     {phase === 'teaching' && settings.ayahRepeatCount > 1 && (
-                      <span className="tabular-nums text-xs font-semibold shrink-0">
+                      <span className="tabular-nums">
                         {repeatStep}/{settings.ayahRepeatCount}
                       </span>
                     )}
-                    {phase === 'checking' && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
+                  </span>
+
+                  <div className="flex items-center gap-2 text-[11px] font-semibold tabular-nums">
+                    {lastResult && (
+                      <span
+                        className={
+                          lastResult.accuracy >= settings.imitationPassScore
+                            ? 'text-[#16a34a] dark:text-[#55e6a5]'
+                            : 'text-[#dc2626] dark:text-[#f87171]'
+                        }
+                      >
+                        %{lastResult.accuracy}
+                      </span>
+                    )}
+                    <span className="text-[#6b7280] dark:text-[#a1a1aa]">
+                      {getSurahLocalizedName(activeAyah.surahNumber, language, activeAyah.surahEnglishName)} ·{' '}
+                      {activeAyah.numberInSurah}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Optional Surah Banner + Word-by-Word Square Boxes Stage */}
+                <div className="flex-1 min-h-0 flex flex-col items-center justify-center overflow-y-auto quiet-scroll py-1.5 gap-2">
+                  {showSurahHeaderOnActive && (
+                    <div className="w-full max-w-[520px] shrink-0 text-center space-y-0.5">
+                      <div className="rounded-md border border-[#1f1f1f]/70 dark:border-[#9fb3ab]/60 bg-[#f5f6f7] dark:bg-[#262626] px-3 py-0.5 inline-block">
+                        <span dir="rtl" className="font-quran text-lg sm:text-xl text-[#111111] dark:text-[#f2f2f2]">
+                          {activeAyah.surahNameArabic}
+                        </span>
+                      </div>
+                      {activeAyah.hasBismillah && (
+                        <div dir="rtl" className="font-quran text-lg sm:text-xl text-[#111111] dark:text-[#f2f2f2]">
+                          {t.labels.bismillah}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* WORD-BY-WORD SQUARE PROGRESS BOXES ("kare kare") */}
+                  <div
+                    dir="rtl"
+                    className="w-full flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-1"
+                  >
+                    {activeAyah.words.map((w, wi) => {
+                      const al = alignmentByWordId.get(w.id);
+                      const isCurrentTarget =
+                        !al && wi === activeWordIdx && (phase === 'listening' || phase === 'ready' || phase === 'teaching');
+
+                      let boxCls =
+                        'border-[#d4d4d8] dark:border-[#3f3f46] bg-[#fafafa] dark:bg-[#222222] text-[#141414] dark:text-[#f2f2f2]';
+
+                      if (al?.status === 'correct') {
+                        boxCls =
+                          'border-[#16a34a] bg-[#55e6a5]/28 text-[#065f46] dark:text-[#6ee7b7] shadow-xs';
+                      } else if (al?.status === 'wrong') {
+                        boxCls =
+                          'border-[#ef4444] bg-[#ef4444]/18 text-[#991b1b] dark:text-[#fca5a5]';
+                      } else if (al?.status === 'skipped') {
+                        boxCls =
+                          'border-[#eab308] border-dashed bg-[#eab308]/16 text-[#92400e] dark:text-[#fcd34d]';
+                      } else if (isCurrentTarget) {
+                        boxCls =
+                          'border-[#26c485] bg-[#55e6a5]/14 ring-2 ring-[#55e6a5]/45 text-[#111111] dark:text-[#f5f5f5] scale-[1.03]';
+                      }
+
+                      const dynamicFont =
+                        activeAyah.words.length > 26
+                          ? 19
+                          : activeAyah.words.length > 16
+                            ? 22
+                            : Math.min(32, Math.max(24, settings.quranFontSize || 28));
+
+                      return (
+                        <button
+                          key={w.id}
+                          type="button"
+                          onClick={() => onHearWord(w.text)}
+                          title={w.text}
+                          className={`inline-flex items-center justify-center rounded-lg border-[1.5px] px-2 sm:px-2.5 py-0.5 sm:py-1 transition-all duration-150 cursor-pointer font-quran leading-[1.65] ${boxCls}`}
+                          style={{ fontSize: `${dynamicFont}px` }}
+                        >
+                          {shouldMaskActive && !al ? (
+                            <span
+                              className="inline-block h-[0.75em] rounded bg-[#d4d4d8]/80 dark:bg-[#3f3f46]"
+                              style={{
+                                width: `${Math.max(
+                                  1.2,
+                                  Math.min(3.2, w.text.replace(/[\u064B-\u065F\u0670]/g, '').length * 0.45),
+                                )}em`,
+                              }}
+                            />
+                          ) : (
+                            <span
+                              className={
+                                !al && settings.tajweedColors
+                                  ? getWholeWordTajweedClass(w.text, true)
+                                  : undefined
+                              }
+                            >
+                              {w.text}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+
+                    <span
+                      dir="ltr"
+                      className={`inline-flex items-center justify-center w-7 h-7 rounded-full border font-quran select-none text-xs ${
+                        masteredIndices.has(activeIndex)
+                          ? 'border-[#16a34a] bg-[#16a34a] text-white'
+                          : 'border-[#8f7132]/75 bg-[#f5f6f7] dark:bg-[#262626] text-[#59441a] dark:text-[#ecd18d]'
+                      }`}
+                    >
+                      {masteredIndices.has(activeIndex) ? '✓' : toArabicDigits(activeAyah.numberInSurah)}
+                    </span>
                   </div>
 
-                  {phase === 'listening' && (
-                    <div className="mt-3 flex items-center justify-center gap-1 h-7">
-                      {micLevels.map((lvl, idx) => (
-                        <span
-                          key={idx}
-                          className="w-1.5 rounded-full bg-[#dc2626] dark:bg-[#f87171] transition-transform duration-100"
-                          style={{
-                            height: '100%',
-                            transform: `scaleY(${Math.max(0.16, Math.min(1, lvl))})`,
-                          }}
-                        />
-                      ))}
-                    </div>
+                  {showTranslation && language !== 'ar' && activeAyah.translation && (
+                    <p
+                      dir={language === 'ug' ? 'rtl' : 'ltr'}
+                      className="text-[11px] sm:text-xs text-center leading-snug text-[#4b5563] dark:text-[#c4c4c8] max-w-[600px] line-clamp-2 px-2"
+                    >
+                      {activeAyah.translation}
+                    </p>
                   )}
                 </div>
 
-                {/* Primary Start / Stop Course Button */}
-                {!sessionActive ? (
-                  <button
-                    type="button"
-                    disabled={!activeAyah || pageLoading}
-                    onClick={handleStartCourse}
-                    className="w-full h-12 rounded-xl bg-[#0e4d3a] dark:bg-[#2ea880] hover:bg-[#12614a] text-white dark:text-[#081310] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>{t.courseView.startSession}</span>
-                  </button>
-                ) : phase === 'listening' ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={stopListening}
-                      className="h-12 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Square className="w-3.5 h-3.5 fill-current" />
-                      <span>{t.actions.stopRecording}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleStopCourse}
-                      className="h-12 rounded-xl border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Pause className="w-4 h-4" />
-                      <span>{t.courseView.stopSession}</span>
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleStopCourse}
-                    className="w-full h-12 rounded-xl border border-[#dc2626]/45 bg-[#dc2626]/8 text-[#b91c1c] dark:text-[#fca5a5] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Pause className="w-4 h-4" />
-                    <span>{t.courseView.stopSession}</span>
-                  </button>
-                )}
-
-                {/* Manual Step Controls */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={!activeAyah || phase === 'listening'}
-                    onClick={() => teachAyah(activeIndex, false)}
-                    className="h-10 rounded-lg border border-[#9a7b3b] bg-[#9a7b3b]/10 text-[#6e551e] dark:text-[#e6cb86] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#9a7b3b]/20 cursor-pointer disabled:opacity-45"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span className="truncate">{t.courseView.replayAyah}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!activeAyah || phase === 'checking' || phase === 'listening'}
-                    onClick={handleImitateManualTap}
-                    className="h-10 rounded-lg border border-[#0e4d3a]/40 bg-[#0e4d3a]/8 text-[#0e4d3a] dark:text-[#5ad2aa] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#0e4d3a]/15 cursor-pointer disabled:opacity-45"
-                  >
-                    <Mic className="w-3.5 h-3.5" />
-                    <span className="truncate">{t.courseView.imitateNow}</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={activeIndex <= 0}
-                    onClick={() => handleSelectAyahJump(activeIndex - 1)}
-                    className="h-9 rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16] text-xs font-medium inline-flex items-center justify-center gap-1 disabled:opacity-40 cursor-pointer"
-                  >
-                    <SkipBack className="w-3.5 h-3.5" />
-                    <span>{t.courseView.prevAyah}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={activeIndex >= ayahs.length - 1}
-                    onClick={() => handleSelectAyahJump(activeIndex + 1)}
-                    className="h-9 rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16] text-xs font-medium inline-flex items-center justify-center gap-1 disabled:opacity-40 cursor-pointer"
-                  >
-                    <span>{t.courseView.skipAyah}</span>
-                    <SkipForward className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {statusError && (
-                  <div className="p-2.5 rounded-lg bg-[#dc2626]/10 border border-[#dc2626]/25 text-xs text-[#991b1b] dark:text-[#fca5a5] flex items-center justify-between gap-2">
-                    <span>{statusError}</span>
-                    <button type="button" onClick={() => setStatusError(null)} className="cursor-pointer">
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-
-                {/* Course Settings: Reciter, Speed, Repeat, Threshold, Auto Advance */}
-                <div className="pt-3 border-t border-[#e5eae4] dark:border-[#1f332c] space-y-3 text-xs">
-                  <div className="space-y-1.5">
-                    <label htmlFor="course-reciter" className="text-[#556761] dark:text-[#98aca5] font-medium block">
-                      {t.settingsSheet.reciterLabel}
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <select
-                        id="course-reciter"
-                        value={settings.reciterId}
-                        onChange={(e) => onUpdateSettings({ reciterId: e.target.value as ReciterId })}
-                        className="flex-1 min-w-0 h-8 rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16] px-2 text-xs font-medium cursor-pointer"
-                      >
-                        {getAllAvailableReciters(customReciters).map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {getReciterName(r.id, language, customReciters)}
-                          </option>
+                {/* Tiny Bottom Live Strip + Mini Color Legend inside Card */}
+                <div className="shrink-0 space-y-1 pt-1 border-t border-[#e5e7eb]/70 dark:border-[#2a2a2a]/80">
+                  {phase === 'listening' ? (
+                    <div className="flex items-center justify-between gap-2 h-6">
+                      <div className="flex items-center gap-0.5 h-4 shrink-0">
+                        {micLevels.slice(0, 8).map((lvl, idx) => (
+                          <span
+                            key={idx}
+                            className="w-1 rounded-full bg-[#ef4444] transition-transform duration-75"
+                            style={{
+                              height: '100%',
+                              transform: `scaleY(${Math.max(0.2, Math.min(1, lvl))})`,
+                            }}
+                          />
                         ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={onOpenReciterManager}
-                        className="h-8 px-2.5 rounded-lg bg-[#0e4d3a] dark:bg-[#2ea880] hover:bg-[#12614a] text-white dark:text-[#081310] text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>
-                          {language === 'ug'
-                            ? 'قوشۇش'
-                            : language === 'ar'
-                              ? 'إضافة'
-                              : language === 'en'
-                                ? 'Add'
-                                : 'Ekle'}
-                        </span>
+                      </div>
+                      <p dir="rtl" className="font-quran text-sm truncate text-[#374151] dark:text-[#d4d4d8]">
+                        {liveTranscript || '...'}
+                      </p>
+                    </div>
+                  ) : statusError ? (
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#dc2626] dark:text-[#f87171]">
+                      <span className="truncate">{statusError}</span>
+                      <button type="button" onClick={() => setStatusError(null)} className="cursor-pointer shrink-0">
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                  ) : liveTranscript ? (
+                    <p dir="rtl" className="font-quran text-sm text-center truncate text-[#52525b] dark:text-[#a1a1aa]">
+                      {liveTranscript}
+                    </p>
+                  ) : null}
+
+                  <div className="flex items-center justify-center gap-3 text-[9.5px] font-medium text-[#6b7280] dark:text-[#9ca3af] select-none">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-[3px] border border-[#16a34a] bg-[#55e6a5]/30" />
+                      {t.labels.correct}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-[3px] border border-[#26c485] bg-[#55e6a5]/14" />
+                      {t.labels.ayah}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-[3px] border border-[#ef4444] bg-[#ef4444]/20" />
+                      {t.labels.wrong}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-[3px] border border-dashed border-[#eab308] bg-[#eab308]/18" />
+                      {t.labels.skipped}
+                    </span>
                   </div>
+                </div>
+              </>
+            )}
+          </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#556761] dark:text-[#98aca5] font-medium">
-                      {t.settingsSheet.speedLabel}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {[0.75, 1, 1.25].map((spd) => (
-                        <button
-                          key={spd}
-                          type="button"
-                          onClick={() => onUpdateSettings({ playbackRate: spd })}
-                          className={`px-2 py-1 rounded border tabular-nums font-medium cursor-pointer ${
-                            settings.playbackRate === spd
-                              ? 'border-[#0e4d3a] bg-[#0e4d3a] text-white dark:bg-[#2ea880] dark:text-[#081310]'
-                              : 'border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16]'
-                          }`}
-                        >
-                          {spd}×
-                        </button>
-                      ))}
-                    </div>
+          {/* COMPACT BOTTOM CONTROL DOCK — Small neat buttons right under the ayah (ZERO scrolling!) */}
+          <div className="shrink-0 flex items-center justify-between gap-1.5 px-1">
+            <button
+              type="button"
+              disabled={activeIndex <= 0}
+              onClick={() => handleSelectAyahJump(activeIndex - 1)}
+              aria-label={t.courseView.prevAyah}
+              className="h-9 w-9 rounded-full border border-[#e0e2e5] dark:border-[#363636] bg-white/90 dark:bg-[#1f1f1f]/90 inline-flex items-center justify-center disabled:opacity-35 cursor-pointer shrink-0"
+            >
+              <SkipBack className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              disabled={!activeAyah || phase === 'listening'}
+              onClick={() => teachAyah(activeIndex, false)}
+              className="h-9 px-2.5 sm:px-3 rounded-full border border-[#9a7b3b]/60 bg-[#9a7b3b]/10 text-[#6e551e] dark:text-[#e6cb86] text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+            >
+              <Volume2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate max-w-[74px] sm:max-w-none">{t.courseView.replayAyah}</span>
+            </button>
+
+            {!sessionActive ? (
+              <button
+                type="button"
+                disabled={!activeAyah || pageLoading}
+                onClick={handleStartCourse}
+                className="h-9 px-3 sm:px-4 rounded-full bg-[#55e6a5] hover:bg-[#1eb076] text-[#092117] text-[11.5px] font-bold inline-flex items-center gap-1 disabled:opacity-45 cursor-pointer whitespace-nowrap"
+              >
+                <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                <span>{t.courseView.startSession}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleStopCourse}
+                className="h-9 px-3 sm:px-4 rounded-full border border-[#dc2626]/50 bg-[#dc2626]/12 text-[#b91c1c] dark:text-[#fca5a5] text-[11.5px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <Pause className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.courseView.stopSession}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={!activeAyah || phase === 'checking'}
+              onClick={phase === 'listening' ? stopListening : handleImitateManualTap}
+              aria-label={phase === 'listening' ? t.actions.stopRecording : t.courseView.imitateNow}
+              className={`h-9 w-9 rounded-full inline-flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                phase === 'listening'
+                  ? 'bg-[#ef4444] text-white animate-pulse'
+                  : 'bg-[#111111] dark:bg-[#f2f2f2] text-white dark:text-[#111111]'
+              }`}
+            >
+              {phase === 'listening' ? (
+                <Square className="w-3.5 h-3.5 fill-current" />
+              ) : (
+                <Mic className="w-4 h-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHideDuringImitate((v) => !v)}
+              aria-label={t.courseView.hideWordsLabel}
+              className={`h-9 w-9 rounded-full border inline-flex items-center justify-center cursor-pointer shrink-0 ${
+                hideDuringImitate
+                  ? 'border-[#26c485] bg-[#55e6a5]/25 text-[#065f46] dark:text-[#55e6a5]'
+                  : 'border-[#e0e2e5] dark:border-[#363636] bg-white/90 dark:bg-[#1f1f1f]/90 text-[#52525b] dark:text-[#a1a1aa]'
+              }`}
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              disabled={activeIndex >= ayahs.length - 1}
+              onClick={() => handleSelectAyahJump(activeIndex + 1)}
+              aria-label={t.courseView.skipAyah}
+              className="h-9 w-9 rounded-full border border-[#e0e2e5] dark:border-[#363636] bg-white/90 dark:bg-[#1f1f1f]/90 inline-flex items-center justify-center disabled:opacity-35 cursor-pointer shrink-0"
+            >
+              <SkipForward className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Slide-over Course Options Sheet (Reciter, Speed, Repeat, Threshold, Auto-Advance, Manual Check) */}
+          {courseOptionsOpen && (
+            <div className="absolute inset-x-0 bottom-11 z-30 rounded-2xl border border-[#e5e7eb] dark:border-[#323232] bg-white/98 dark:bg-[#1e1e1e]/98 backdrop-blur-md shadow-xl p-4 space-y-3 text-xs max-h-[75%] overflow-y-auto quiet-scroll">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-sm text-[#141414] dark:text-[#f2f2f2]">
+                  {t.actions.settings}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCourseOptionsOpen(false)}
+                  className="w-7 h-7 rounded-full inline-flex items-center justify-center hover:bg-black/6 dark:hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label={t.settingsSheet.reciterLabel}
+                  value={settings.reciterId}
+                  onChange={(e) => onUpdateSettings({ reciterId: e.target.value as ReciterId })}
+                  className="flex-1 min-w-0 h-8 rounded-lg border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#242424] px-2 text-xs font-medium cursor-pointer"
+                >
+                  {getAllAvailableReciters(customReciters).map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {getReciterName(r.id, language, customReciters)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={onOpenReciterManager}
+                  className="h-8 px-2.5 rounded-lg bg-[#55e6a5] text-[#092117] text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>
+                    {language === 'ug'
+                      ? 'قوشۇش'
+                      : language === 'ar'
+                        ? 'إضافة'
+                        : language === 'en'
+                          ? 'Add'
+                          : 'Ekle'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#6b7280] dark:text-[#a1a1aa]">{t.settingsSheet.speedLabel}</span>
+                  <div className="flex gap-1">
+                    {[0.75, 1, 1.25].map((spd) => (
+                      <button
+                        key={spd}
+                        type="button"
+                        onClick={() => onUpdateSettings({ playbackRate: spd })}
+                        className={`px-1.5 py-0.5 rounded border tabular-nums cursor-pointer ${
+                          settings.playbackRate === spd
+                            ? 'border-[#26c485] bg-[#55e6a5] text-[#092117] font-semibold'
+                            : 'border-[#e0e2e5] dark:border-[#363636]'
+                        }`}
+                      >
+                        {spd}×
+                      </button>
+                    ))}
                   </div>
+                </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#556761] dark:text-[#98aca5] font-medium">
-                      {t.courseView.repeatBeforeLabel}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 5].map((cnt) => (
-                        <button
-                          key={cnt}
-                          type="button"
-                          onClick={() => onUpdateSettings({ ayahRepeatCount: cnt })}
-                          className={`px-2 py-1 rounded border tabular-nums font-medium cursor-pointer ${
-                            settings.ayahRepeatCount === cnt
-                              ? 'border-[#0e4d3a] bg-[#0e4d3a] text-white dark:bg-[#2ea880] dark:text-[#081310]'
-                              : 'border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16]'
-                          }`}
-                        >
-                          {cnt}×
-                        </button>
-                      ))}
-                    </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#6b7280] dark:text-[#a1a1aa]">{t.courseView.repeatBeforeLabel}</span>
+                  <div className="flex gap-1">
+                    {[1, 2, 3, 5].map((cnt) => (
+                      <button
+                        key={cnt}
+                        type="button"
+                        onClick={() => onUpdateSettings({ ayahRepeatCount: cnt })}
+                        className={`px-1.5 py-0.5 rounded border tabular-nums cursor-pointer ${
+                          settings.ayahRepeatCount === cnt
+                            ? 'border-[#26c485] bg-[#55e6a5] text-[#092117] font-semibold'
+                            : 'border-[#e0e2e5] dark:border-[#363636]'
+                        }`}
+                      >
+                        {cnt}×
+                      </button>
+                    ))}
                   </div>
+                </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[#556761] dark:text-[#98aca5] font-medium">
-                      {t.courseView.passThresholdLabel}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {[85, 90, 100].map((pct) => (
-                        <button
-                          key={pct}
-                          type="button"
-                          onClick={() => onUpdateSettings({ imitationPassScore: pct })}
-                          className={`px-2 py-1 rounded border tabular-nums font-medium cursor-pointer ${
-                            settings.imitationPassScore === pct
-                              ? 'border-[#9a7b3b] bg-[#9a7b3b] text-white'
-                              : 'border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16]'
-                          }`}
-                        >
-                          {pct}%
-                        </button>
-                      ))}
-                    </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#6b7280] dark:text-[#a1a1aa]">{t.courseView.passThresholdLabel}</span>
+                  <div className="flex gap-1">
+                    {[85, 90, 100].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => onUpdateSettings({ imitationPassScore: pct })}
+                        className={`px-1.5 py-0.5 rounded border tabular-nums cursor-pointer ${
+                          settings.imitationPassScore === pct
+                            ? 'border-[#9a7b3b] bg-[#9a7b3b] text-white font-semibold'
+                            : 'border-[#e0e2e5] dark:border-[#363636]'
+                        }`}
+                      >
+                        {pct}%
+                      </button>
+                    ))}
                   </div>
-
-                  <label className="flex items-start justify-between gap-3 pt-1 cursor-pointer">
-                    <span>
-                      <span className="block font-medium text-[#14211d] dark:text-[#ebf0ed]">
-                        {t.courseView.autoAdvanceLabel}
-                      </span>
-                      <span className="block text-[11px] text-[#677973] dark:text-[#8ea39b]">
-                        {t.courseView.autoAdvanceDesc}
-                      </span>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={settings.imitationAutoAdvance}
-                      onChange={(e) => onUpdateSettings({ imitationAutoAdvance: e.target.checked })}
-                      className="mt-0.5 w-4 h-4 accent-[#0e4d3a] cursor-pointer shrink-0"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between gap-3 cursor-pointer">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-[#14211d] dark:text-[#ebf0ed]">
-                      <EyeOff className="w-3.5 h-3.5 text-[#5d6f69]" />
-                      {t.courseView.hideWordsLabel}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={hideDuringImitate}
-                      onChange={(e) => setHideDuringImitate(e.target.checked)}
-                      className="w-4 h-4 accent-[#0e4d3a] cursor-pointer shrink-0"
-                    />
-                  </label>
                 </div>
               </div>
 
-              {/* Recognized Transcript & Word Feedback Card */}
-              <div className="rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-[#14211d] dark:text-[#ebf0ed]">
-                    {t.labels.recitedTextTitle}
-                  </h3>
-                  {lastResult && (
-                    <span
-                      className={`text-sm font-bold tabular-nums ${
-                        lastResult.accuracy >= settings.imitationPassScore
-                          ? 'text-[#059669]'
-                          : 'text-[#dc2626]'
-                      }`}
-                    >
-                      {lastResult.accuracy}%
-                    </span>
-                  )}
-                </div>
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <span className="font-medium text-[#141414] dark:text-[#f2f2f2]">
+                  {t.courseView.autoAdvanceLabel}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings.imitationAutoAdvance}
+                  onChange={(e) => onUpdateSettings({ imitationAutoAdvance: e.target.checked })}
+                  className="w-4 h-4 accent-[#26c485] cursor-pointer"
+                />
+              </label>
 
-                <div className="min-h-[56px] p-3 rounded-lg bg-[#f4f6f3] dark:bg-[#0e1815] border border-[#e3e8e2] dark:border-[#1e312a]">
-                  {liveTranscript ? (
-                    <p dir="rtl" className="font-quran text-xl text-right leading-loose">
-                      {liveTranscript}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-[#697b75] dark:text-[#859b93]">
-                      {t.labels.recitedPlaceholder}
-                    </p>
-                  )}
-                </div>
-
-                {lastResult && lastResult.mistakes.length > 0 && (
-                  <div className="space-y-1.5">
-                    {lastResult.mistakes.map((m) => (
-                      <div
-                        key={m.id}
-                        className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-[#0f1a16] border border-[#e3e8e2] dark:border-[#21352e]"
-                      >
-                        <div className="flex items-baseline gap-2" dir="rtl">
-                          {m.expectedText && (
-                            <span className="font-quran text-lg text-[#0e4d3a] dark:text-[#6ee7b7]">
-                              {m.expectedText}
-                            </span>
-                          )}
-                          {m.spokenText && (
-                            <span className="font-quran text-base text-[#dc2626] line-through">
-                              {m.spokenText}
-                            </span>
-                          )}
-                        </div>
-                        {m.expectedText && (
-                          <button
-                            type="button"
-                            onClick={() => onHearWord(m.expectedText)}
-                            className="w-8 h-8 rounded-lg border border-[#d5dcd4] dark:border-[#284239] flex items-center justify-center text-[#735920] cursor-pointer"
-                          >
-                            <Volume2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {lastResult && lastResult.mistakes.length === 0 && (
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669]">
-                    <Check className="w-4 h-4" />
-                    <span>{t.courseView.passedMessage}</span>
-                  </div>
-                )}
-
+              <div className="pt-2 border-t border-[#e5e7eb] dark:border-[#2a2a2a] flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setManualOpen((o) => !o)}
+                  className="inline-flex items-center gap-1 text-[#4b5563] dark:text-[#c4c4c8] font-medium cursor-pointer"
+                >
+                  <span>{t.labels.manualInputTitle}</span>
+                  {manualOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </button>
                 <button
                   type="button"
                   onClick={() => onOpenMushafRead(currentPage)}
-                  className="w-full pt-2 border-t border-[#e5eae4] dark:border-[#1f332c] inline-flex items-center justify-center gap-1.5 text-xs font-medium text-[#0e4d3a] dark:text-[#4bc29a] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#128c5c] dark:text-[#55e6a5] font-medium cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3 h-3" />
                   <span>{t.todayView.openMedina}</span>
                 </button>
               </div>
 
-              {/* Manual Text Test Fallback */}
-              <div className="rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setManualOpen((o) => !o)}
-                  className="w-full px-5 py-3 flex items-center justify-between text-xs font-semibold text-[#42544e] dark:text-[#b4c7c0] cursor-pointer"
-                >
-                  <span>{t.labels.manualInputTitle}</span>
-                  {manualOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                </button>
-                {manualOpen && (
-                  <div className="px-5 pb-4 pt-2 border-t border-[#e5eae4] dark:border-[#1f332c] space-y-2">
-                    <textarea
-                      dir="rtl"
-                      rows={2}
-                      value={manualText}
-                      onChange={(e) => setManualText(e.target.value)}
-                      placeholder={t.labels.manualTextareaPlaceholder}
-                      className="w-full rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0e1815] p-2 font-quran text-lg text-[#14211d] dark:text-[#ebf0ed]"
-                    />
-                    <button
-                      type="button"
-                      disabled={!manualText.trim()}
-                      onClick={() => evaluateAyahImitation(activeIndex, manualText, 'manual')}
-                      className="w-full h-9 rounded-lg border border-[#0e4d3a] dark:border-[#2ea880] text-[#0e4d3a] dark:text-[#5ad2aa] text-xs font-semibold cursor-pointer disabled:opacity-45"
-                    >
-                      {t.actions.checkText}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </aside>
-          </div>
+              {manualOpen && (
+                <div className="space-y-1.5">
+                  <textarea
+                    dir="rtl"
+                    rows={2}
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                    placeholder={t.labels.manualTextareaPlaceholder}
+                    className="w-full rounded-lg border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#242424] p-2 font-quran text-base"
+                  />
+                  <button
+                    type="button"
+                    disabled={!manualText.trim()}
+                    onClick={() => {
+                      evaluateAyahImitation(activeIndex, manualText, 'manual');
+                      setCourseOptionsOpen(false);
+                    }}
+                    className="w-full h-8 rounded-lg bg-[#55e6a5] text-[#092117] text-xs font-semibold cursor-pointer disabled:opacity-45"
+                  >
+                    {t.actions.checkText}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

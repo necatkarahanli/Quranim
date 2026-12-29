@@ -64,12 +64,12 @@ export function OttomanPlanPanel({
     <div className="space-y-6">
       {/* Header & System Switcher */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] p-5 sm:p-6 space-y-5">
+        <div className="lg:col-span-7 rounded-2xl border border-[#e5e7eb] dark:border-[#2a2a2a] bg-[#ffffff] dark:bg-[#1f1f1f] p-5 sm:p-6 space-y-5">
           <div>
-            <h2 className="text-lg font-semibold text-[#14211d] dark:text-[#ebf0ed]">
+            <h2 className="text-lg font-semibold text-[#141414] dark:text-[#f2f2f2]">
               {t.courseView.planTitle}
             </h2>
-            <p className="mt-1 text-sm text-[#556761] dark:text-[#98aca5]">
+            <p className="mt-1 text-sm text-[#6b7280] dark:text-[#a1a1aa]">
               {t.courseView.planSubtitle}
             </p>
           </div>
@@ -80,14 +80,14 @@ export function OttomanPlanPanel({
               onClick={() => onUpdatePlan({ system: 'ottoman' })}
               className={`p-3.5 rounded-xl border text-start transition-colors cursor-pointer ${
                 plan.system === 'ottoman'
-                  ? 'border-[#0e4d3a] dark:border-[#2ea880] bg-[#0e4d3a]/6 dark:bg-[#2ea880]/12'
-                  : 'border-[#dfe4de] dark:border-[#22362f] bg-white dark:bg-[#0f1a16]'
+                  ? 'border-[#26c485] dark:border-[#55e6a5] bg-[#26c485]/6 dark:bg-[#55e6a5]/12'
+                  : 'border-[#e5e7eb] dark:border-[#2e2e2e] bg-white dark:bg-[#202020]'
               }`}
             >
-              <div className="text-sm font-semibold text-[#14211d] dark:text-[#ebf0ed]">
+              <div className="text-sm font-semibold text-[#141414] dark:text-[#f2f2f2]">
                 {t.courseView.systemOttoman}
               </div>
-              <div className="mt-1 text-xs text-[#5d6f69] dark:text-[#8ea39b] leading-relaxed">
+              <div className="mt-1 text-xs text-[#6b7280] dark:text-[#9ca3af] leading-relaxed">
                 {t.courseView.systemOttomanDesc}
               </div>
             </button>
@@ -97,22 +97,22 @@ export function OttomanPlanPanel({
               onClick={() => onUpdatePlan({ system: 'linear' })}
               className={`p-3.5 rounded-xl border text-start transition-colors cursor-pointer ${
                 plan.system === 'linear'
-                  ? 'border-[#0e4d3a] dark:border-[#2ea880] bg-[#0e4d3a]/6 dark:bg-[#2ea880]/12'
-                  : 'border-[#dfe4de] dark:border-[#22362f] bg-white dark:bg-[#0f1a16]'
+                  ? 'border-[#26c485] dark:border-[#55e6a5] bg-[#26c485]/6 dark:bg-[#55e6a5]/12'
+                  : 'border-[#e5e7eb] dark:border-[#2e2e2e] bg-white dark:bg-[#202020]'
               }`}
             >
-              <div className="text-sm font-semibold text-[#14211d] dark:text-[#ebf0ed]">
+              <div className="text-sm font-semibold text-[#141414] dark:text-[#f2f2f2]">
                 {t.courseView.systemLinear}
               </div>
-              <div className="mt-1 text-xs text-[#5d6f69] dark:text-[#8ea39b] leading-relaxed">
+              <div className="mt-1 text-xs text-[#6b7280] dark:text-[#9ca3af] leading-relaxed">
                 {t.courseView.systemLinearDesc}
               </div>
             </button>
           </div>
 
           {/* Active Juz selector */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#e5eae4] dark:border-[#1f332c]">
-            <label htmlFor="plan-juz-select" className="text-xs font-semibold text-[#556761] dark:text-[#98aca5]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#e5e7eb] dark:border-[#2a2a2a]">
+            <label htmlFor="plan-juz-select" className="text-xs font-semibold text-[#6b7280] dark:text-[#a1a1aa]">
               {t.courseView.juzSelector}
             </label>
             <select
@@ -123,7 +123,7 @@ export function OttomanPlanPanel({
                 setSelectedJuzNum(j);
                 onUpdatePlan({ currentJuz: j });
               }}
-              className="h-10 rounded-lg border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16] px-3 text-sm font-medium text-[#14211d] dark:text-[#ebf0ed] cursor-pointer"
+              className="h-10 rounded-lg border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#202020] px-3 text-sm font-medium text-[#141414] dark:text-[#f2f2f2] cursor-pointer"
             >
               {JUZ_LIST.map((j) => (
                 <option key={j.number} value={j.number}>
@@ -135,7 +135,7 @@ export function OttomanPlanPanel({
 
           {/* Page Grid for this Juz */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs text-[#5d6f69] dark:text-[#8ea39b] tabular-nums">
+            <div className="flex items-center justify-between text-xs text-[#6b7280] dark:text-[#9ca3af] tabular-nums">
               <span>
                 {t.labels.juz} {juzMeta.number} · {surahLabel}
               </span>
@@ -143,9 +143,9 @@ export function OttomanPlanPanel({
                 {juzCompletedCount} / {orderedPages.length} ({juzPct}%)
               </span>
             </div>
-            <div className="h-1.5 rounded-full bg-[#e4e9e3] dark:bg-[#20352e] overflow-hidden">
+            <div className="h-1.5 rounded-full bg-[#e5e7eb] dark:bg-[#2c2c2c] overflow-hidden">
               <div
-                className="h-full bg-[#0e4d3a] dark:bg-[#2ea880] transition-all duration-300"
+                className="h-full bg-[#26c485] dark:bg-[#55e6a5] transition-all duration-300"
                 style={{ width: `${juzPct}%` }}
               />
             </div>
@@ -163,8 +163,8 @@ export function OttomanPlanPanel({
                       done
                         ? 'border-[#059669]/40 bg-[#059669]/12 text-[#065f46] dark:text-[#6ee7b7]'
                         : isNext
-                          ? 'border-[#0e4d3a] dark:border-[#2ea880] bg-[#0e4d3a] dark:bg-[#2ea880] text-white dark:text-[#081310]'
-                          : 'border-[#dfe4de] dark:border-[#22362f] bg-white dark:bg-[#0f1a16] text-[#14211d] dark:text-[#ebf0ed] hover:border-[#0e4d3a]/50'
+                          ? 'border-[#26c485] dark:border-[#55e6a5] bg-[#55e6a5] dark:bg-[#55e6a5] text-[#092117] dark:text-[#092117]'
+                          : 'border-[#e5e7eb] dark:border-[#2e2e2e] bg-white dark:bg-[#202020] text-[#141414] dark:text-[#f2f2f2] hover:border-[#26c485]/50'
                     }`}
                   >
                     <span>{pg}</span>
@@ -179,13 +179,13 @@ export function OttomanPlanPanel({
         {/* Today's Ham + Has + Distant Review Column */}
         <div className="lg:col-span-5 space-y-4">
           {/* Ders Ham Card */}
-          <div className="rounded-2xl border border-[#0e4d3a]/30 dark:border-[#2ea880]/30 bg-[#fbfcf9] dark:bg-[#13201c] p-5 space-y-4">
+          <div className="rounded-2xl border border-[#26c485]/30 dark:border-[#55e6a5]/30 bg-[#ffffff] dark:bg-[#1f1f1f] p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-xs font-medium text-[#0e4d3a] dark:text-[#4bc29a]">
+                <div className="text-xs font-medium text-[#128c5c] dark:text-[#55e6a5]">
                   {t.courseView.lessonHam}
                 </div>
-                <div className="mt-1 text-2xl font-semibold tabular-nums text-[#14211d] dark:text-[#ebf0ed]">
+                <div className="mt-1 text-2xl font-semibold tabular-nums text-[#141414] dark:text-[#f2f2f2]">
                   {t.labels.page} {nextLessonPage}
                 </div>
               </div>
@@ -196,7 +196,7 @@ export function OttomanPlanPanel({
               <button
                 type="button"
                 onClick={() => onOpenInTaklit(nextLessonPage)}
-                className="h-11 rounded-xl bg-[#0e4d3a] dark:bg-[#2ea880] text-white dark:text-[#081310] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#12614a] cursor-pointer"
+                className="h-11 rounded-xl bg-[#55e6a5] dark:bg-[#55e6a5] text-[#092117] dark:text-[#092117] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#1eb076] cursor-pointer"
               >
                 <GraduationCap className="w-4 h-4 shrink-0" />
                 <span className="truncate">{t.courseView.openInTaklit}</span>
@@ -204,7 +204,7 @@ export function OttomanPlanPanel({
               <button
                 type="button"
                 onClick={() => onOpenInMushaf(nextLessonPage)}
-                className="h-11 rounded-xl border border-[#d5dcd4] dark:border-[#284239] bg-white dark:bg-[#0f1a16] text-xs sm:text-sm font-medium text-[#14211d] dark:text-[#ebf0ed] inline-flex items-center justify-center gap-1.5 hover:bg-[#edf1ec] dark:hover:bg-[#1b2f29] cursor-pointer"
+                className="h-11 rounded-xl border border-[#e0e2e5] dark:border-[#363636] bg-white dark:bg-[#202020] text-xs sm:text-sm font-medium text-[#141414] dark:text-[#f2f2f2] inline-flex items-center justify-center gap-1.5 hover:bg-[#f1f2f4] dark:hover:bg-[#2b2b2b] cursor-pointer"
               >
                 <BookOpen className="w-4 h-4 shrink-0" />
                 <span className="truncate">{t.actions.openPage}</span>
@@ -226,15 +226,15 @@ export function OttomanPlanPanel({
           </div>
 
           {/* Ders Has (Same Juz Revision) */}
-          <div className="rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] p-5 space-y-3">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#556761] dark:text-[#98aca5]">
+          <div className="rounded-2xl border border-[#e5e7eb] dark:border-[#2a2a2a] bg-[#ffffff] dark:bg-[#1f1f1f] p-5 space-y-3">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#6b7280] dark:text-[#a1a1aa]">
               <span>{t.courseView.lessonHas}</span>
               <span className="tabular-nums">
                 {t.courseView.completedTotal}: {plan.completedPages.length}
               </span>
             </div>
             {hasPagesInJuz.length === 0 ? (
-              <p className="text-xs text-[#6a7c75] dark:text-[#8ea39b]">—</p>
+              <p className="text-xs text-[#6b7280] dark:text-[#9ca3af]">—</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {hasPagesInJuz.map((pg) => (
@@ -242,7 +242,7 @@ export function OttomanPlanPanel({
                     key={pg}
                     type="button"
                     onClick={() => onOpenInMushaf(pg)}
-                    className="px-3 py-1.5 rounded-lg border border-[#dfe4de] dark:border-[#243931] bg-white dark:bg-[#0f1a16] text-xs font-semibold tabular-nums hover:border-[#0e4d3a] cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e2e] bg-white dark:bg-[#202020] text-xs font-semibold tabular-nums hover:border-[#26c485] cursor-pointer"
                   >
                     {t.labels.page} {pg}
                   </button>
@@ -252,8 +252,8 @@ export function OttomanPlanPanel({
           </div>
 
           {/* Distant Review */}
-          <div className="rounded-2xl border border-[#dfe4de] dark:border-[#1f332c] bg-[#fbfcf9] dark:bg-[#13201c] p-5 space-y-3">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#556761] dark:text-[#98aca5]">
+          <div className="rounded-2xl border border-[#e5e7eb] dark:border-[#2a2a2a] bg-[#ffffff] dark:bg-[#1f1f1f] p-5 space-y-3">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#6b7280] dark:text-[#a1a1aa]">
               <span>{t.courseView.distantReview}</span>
               <RotateCcw className="w-3.5 h-3.5" />
             </div>
@@ -264,7 +264,7 @@ export function OttomanPlanPanel({
                     key={pg}
                     type="button"
                     onClick={() => onOpenInTaklit(pg)}
-                    className="px-3 py-1.5 rounded-lg border border-[#dfe4de] dark:border-[#243931] bg-white dark:bg-[#0f1a16] text-xs font-medium tabular-nums hover:border-[#9a7b3b] cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e2e] bg-white dark:bg-[#202020] text-xs font-medium tabular-nums hover:border-[#9a7b3b] cursor-pointer"
                   >
                     {t.labels.page} {pg}
                   </button>
@@ -277,7 +277,7 @@ export function OttomanPlanPanel({
                     key={pg}
                     type="button"
                     onClick={() => onOpenInTaklit(pg)}
-                    className="px-3 py-1.5 rounded-lg border border-[#dfe4de] dark:border-[#243931] bg-white dark:bg-[#0f1a16] text-xs font-medium tabular-nums hover:border-[#9a7b3b] cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg border border-[#e5e7eb] dark:border-[#2e2e2e] bg-white dark:bg-[#202020] text-xs font-medium tabular-nums hover:border-[#9a7b3b] cursor-pointer"
                   >
                     {t.labels.page} {pg}
                   </button>
